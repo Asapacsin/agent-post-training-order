@@ -26,6 +26,9 @@ While a model trains, you want to watch numbers like the loss or the reward go u
 
 Trackio can show the dashboard on your machine, or publish it to a Space on the Hub so you can follow a job running on HF Jobs. On its own, Trackio creates that Space public. The course training scripts create it private instead, like the model repo. They log to Trackio only when you pass `--trackio-space-id` with the name of a Space in your account, for example `<you>/training-agents-course-trackio`. The first time, use a name that doesn't exist yet, because a Space that already exists keeps its visibility. The later units log to the same Space. Unit 2 shows the full command.
 
+> [!TIP]
+> Hosting a Trackio Space on the Hub needs a [PRO subscription](https://huggingface.co/docs/hub/pro), and without it the script gets a `402 Payment Required` error when it tries to create the Space. If you don't have PRO, leave out `--trackio-space-id`. The job trains the same, and the loss still shows in its logs (`hf jobs logs <job_id>`).
+
 ## Who launches the exercises
 
 Every hands-on exercise can be run in two ways:
