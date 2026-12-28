@@ -5,8 +5,8 @@
 #     "transformers==5.25.1",
 #     "datasets==5.2.0",
 #     "trackio==0.47.0",
-#     "openenv==1.1.0",
-#     "openenv-coding_env @ git+https://github.com/openenv/OpenEnv@v1.1.0#subdirectory=envs/coding_env",
+#     "openenv==1.2.0",
+#     "openenv-coding_env @ git+https://github.com/openenv/OpenEnv@v1.2.0#subdirectory=envs/coding_env",
 # ]
 # ///
 
