@@ -27,7 +27,7 @@ The student then trains on the kept traces like on any other SFT dataset. It doe
 
 ## What we got
 
-We ran the teacher four times on each of the 464 training problems, at temperature 1.0. Each run is an **attempt**, one try at a task when a model gets several. Out of 1,856 attempts, **1,380 passed every test**, covering 385 problems. The other 79 problems were too hard for the teacher in four attempts, so the student never sees a solution for them.
+We ran the teacher four times on each of the 464 training problems, at temperature 1.0. Each run is an **attempt**, one try at a task when a model gets several. Sampling makes each attempt different, so a problem the teacher fails once can still pass on another attempt. Out of 1,856 attempts, **1,380 passed every test**, covering 385 problems. The other 79 problems were too hard for the teacher in four attempts, so the student never sees a solution for them.
 
 Most of the kept traces are short. In 1,108 of them (80%) the teacher calls the tool only once before it answers, because MBPP problems are small (see [the running example](../unit1/introduction#the-running-example)). Here are three real traces from the dataset: a one-call trace, a two-call trace where the teacher defines the function and then checks it against the example test, and one of the rare traces where a call fails and the teacher fixes it.
 

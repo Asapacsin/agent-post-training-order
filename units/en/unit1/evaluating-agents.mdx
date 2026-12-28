@@ -14,7 +14,9 @@ Training on one task can also change what the model does elsewhere, which [Measu
 
 ## Noise
 
-The model **samples** each token from its predicted probabilities, and the **temperature** controls how random that choice is. We evaluate at 1.0, the temperature the reinforcement learning units train with, so the score reflects the model as it trains. **Greedy decoding** (temperature 0, always the most likely token) would vary less but measures a different setup, and agent scores still move there. In [On Randomness in Agentic Evals](https://huggingface.co/papers/2602.07150) (Bjarnason, Silva and Monperrus, KTH, 2026), the standard deviation at temperature 0 was above 1.5 points.
+The model **samples** each token from its predicted probabilities, and the **temperature** controls how random that choice is. The model gives every token in its vocabulary a raw score, called a logit, and these are divided by the temperature before they're turned into probabilities, so a temperature above 1 makes the distribution flatter and one below 1 makes it sharper. The LLM Course's [Deep dive into text generation inference](https://huggingface.co/learn/llm-course/chapter1/8) introduces temperature and other sampling strategies.
+
+We evaluate at 1.0, the temperature the reinforcement learning units train with, so the score reflects the model as it trains. **Greedy decoding** (temperature 0, always the most likely token) would vary less but measures a different setup, and agent scores still move there. In [On Randomness in Agentic Evals](https://huggingface.co/papers/2602.07150) (Bjarnason, Silva and Monperrus, KTH, 2026), the standard deviation at temperature 0 was above 1.5 points.
 
 ### Noise in the score
 
@@ -27,7 +29,7 @@ In the simulation below, each evaluation adds its score as a dot, and a slider s
   <figcaption>A simulation, not real runs. Each problem gets a made-up pass rate, 0.49 on average, chosen so that 257 problems with three rollouts each vary about as much as our five real evaluations (the shaded band).</figcaption>
 </figure>
 
-The KTH study shows the same effect at scale. Over 60,000 agent runs on SWE-bench Verified, the score of a single run moved by 2.2 to 6.0 points, so a gain of 2 to 3 points can be noise.
+The KTH study shows the same effect at scale. Over 60,000 agent runs on SWE-bench Verified, the score of a single evaluation moved by 2.2 to 6.0 points, so a gain of 2 to 3 points can be noise.
 
 ## A second number: recovery
 
@@ -37,7 +39,7 @@ Any tool output containing `Error` or `Traceback` counts as an error, including 
 
 ### Noise in the recovery rate
 
-The recovery rate moves more than the score because it counts fewer runs, not all 771 but only those with a tool error, about 385 for the base model and fewer, down to about 200, for trained models that make fewer errors. Its **binomial standard error** is the square root of p(1 - p) / n, where p is the rate and n the number of runs. For a rate near 30%, that's about 2.3 points with 390 runs and about 3.2 points with 200. The real standard error is at least that, because the formula assumes independent runs and the three rollouts of a problem aren't. A difference between two evaluations varies about 1.4 times as much as one evaluation, so two evaluations of the same model can differ by 5 points or more in recovery by chance.
+The recovery rate moves more than the score because it only counts the runs with a tool error, about 385 of 771 for the base model and fewer, down to about 200, for trained models that make fewer errors. Its **binomial standard error** is the square root of p(1 - p) / n, where p is the rate and n the number of runs. For a rate near 30%, that's about 2.3 points with 385 runs and about 3.2 points with 200. The real standard error is at least that, because the formula assumes independent runs and the three rollouts of a problem aren't. The standard error of a difference between two evaluations is about 1.4 times that of one evaluation (the square root of 2), so two evaluations of the same model can differ by 5 points or more in recovery by chance.
 
 ## Habits against noise
 
@@ -51,9 +53,9 @@ Don't judge training from the training reward alone. Each step sees a few proble
 
 Which rule applies depends on whether the two scores come from the same job.
 
-Between two separate evaluations, in two jobs, a score difference below about 0.05 can be noise, since the base model alone moved that much from one job to the next. A difference in recovery needs about 10 points, more than between two runs of the same model, because a trained model has fewer runs with an error (down to about 200) and its rate moves more. SFT ([Unit 2](../unit2/evaluate)) raised the score by about 0.24, nearly five times the noise. Over our jobs, GRPO on the first turn (Unit 4) scored 0.639 to 0.664 and on-policy distillation (Unit 3) 0.610 to 0.639, so depending on which two evaluations you pair, GRPO comes out level with distillation or up to 0.054 ahead, mostly inside the noise. The hands-on's band of about 0.46 to 0.52 is the same idea applied to one model. It tells you whether a single run of the base model worked.
+Between two separate evaluations, in two jobs, a score difference below about 0.05 can be noise, since the base model alone moved that much from one job to the next. A difference in recovery needs about 10 points. Two evaluations of the same model can already differ by 5, and a trained model has fewer runs with an error (down to about 200), so its rate moves more. SFT ([Unit 2](../unit2/evaluate)) raised the score by about 0.24, nearly five times the noise. The hands-on's band of about 0.46 to 0.52 is the same idea applied to one model. It tells you whether a single run of the base model worked.
 
-For two models in the same job, the job-to-job part of the noise is gone, and the 0.05 rule is too coarse. Read the `[compare]` line the script prints for the pair, explained next. For GRPO against distillation in one job, it gives +0.020 with an interval of [-0.002, +0.042], too close to call on those problems.
+For two models in the same job, the job-to-job part of the noise is gone, and the 0.05 rule is too coarse. Read the `[compare]` line the script prints for the pair, explained next. For GRPO (Unit 4) against on-policy distillation (Unit 3) in one job, it gives +0.020 with an interval of [-0.002, +0.042], too close to call on those problems.
 
 ### Comparing two models in one job
 

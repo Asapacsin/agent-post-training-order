@@ -30,11 +30,11 @@ You can also hand this page to your code agent. It can read the `.md` version an
 The trainer logs every five steps. The two numbers that matter most:
 
 - **`reward`**, the average reward of the batch. It should go up over the run. It moves a lot from step to step, because each step sees different problems, so look at the trend.
-- **`frac_reward_zero_std`**, the fraction of groups where every attempt got the same reward. If it climbs towards 1, most groups stop teaching anything, as explained on the [GRPO](./grpo) page. (`reward_std` is the spread of rewards across the whole batch, which isn't the same thing.)
+- **`frac_reward_zero_std`**, the fraction of groups where every attempt got the same reward. If it climbs toward 1, most groups stop teaching anything, as explained on the [GRPO](./grpo) page. (`reward_std` is the spread of rewards across the whole batch, which isn't the same thing.)
 
-In our latest run the average `reward` went from about 0.45 in the first quarter of the steps to about 0.55 in the last quarter, and `frac_reward_zero_std` from about 0.42 to 0.55. Even at the start, about four groups in ten taught nothing, probably because many training problems are ones the base model almost always or almost never solves (the figure on that page shows why). The second number rising is expected. As the model gets better, more groups solve every test in all eight attempts, and those groups stop teaching anything.
+In our latest run the average `reward` went from about 0.45 in the first quarter of the steps to about 0.55 in the last quarter, and `frac_reward_zero_std` from about 0.42 to 0.55 (the [GRPO](./grpo#when-a-group-teaches-nothing) page explains why it starts that high). The second number rising is expected. As the model gets better, more groups solve every test in all eight attempts, and those groups stop teaching anything.
 
-The figure below shows these curves from our run, with two more next to them: `entropy`, a measure of how spread out the model's next-token probabilities are (the [advanced page](./advanced) explains why it matters), and the average completion length. It also shows the shapes to look for when a run stalls or collapses.
+The figure below shows these curves from our run, with two more next to them, `entropy`, a measure of how spread out the model's next-token probabilities are (the [advanced page](./advanced) explains why it matters), and the average completion length. It also shows the shapes to look for when a run stalls or collapses.
 
 <figure class="image text-center" style="container-type: inline-size;">
   <iframe src="https://training-agents-course-figures.static.hf.space/unit4-reading-the-run.html" title="Reading the run" width="100%" style="border: 0; height: max(calc(741px - 100cqw * 0.4), min(calc(1276px - 100cqw * 1.3), calc((428px - 100cqw) * 9999)), min(calc(827px - 100cqw * 0.3), calc((748px - 100cqw) * 9999)));" loading="lazy"></iframe>
@@ -89,9 +89,13 @@ The Default column is what `GRPOConfig` uses in TRL 1.20 when a setting isn't pa
 | `max_steps` | 150 | set by the epochs | 1,200 problems in total, each of the 464 training problems about 2.6 times |
 | `use_vllm` | `True` | `False` | fast generation, inside the training process (the default `vllm_mode="colocate"`, with 30% of the GPU memory) |
 | `num_generations` | 8 | 8 | default. Attempts per problem, the size of each group |
-| `temperature` | 1.0 | 1.0 | default. Enough variety inside each group |
-| `learning_rate` | 1e-6 | 1e-6 | default. Small, as is common when a model trains on its own generations |
+| `temperature` | 1.0 | 1.0 | default. Enough variety inside each group. A lower temperature makes the attempts more alike, so more groups [teach nothing](./grpo#when-a-group-teaches-nothing) |
+| `learning_rate` | 1e-6 | 1e-6 | default. Small, see below |
 | `max_completion_length` | 512 | 512 | default. Each attempt is one turn, usually a short tool call, far below the limit |
+
+As in Unit 3, TRL hands generation to vLLM ([vLLM integration](https://huggingface.co/docs/trl/vllm_integration)). In **colocate** mode, the one used here, vLLM runs inside the training process and shares the GPU with the trainer. In **server** mode it runs as a separate server on its own GPUs, which is how [Unit 6](../unit6/async-rl)'s asynchronous trainer uses it. In both modes `GRPOTrainer` copies the new weights into vLLM after each optimizer step, so the next attempts come from the updated model.
+
+The learning rate is ten times lower than the 1e-5 of Unit 2's SFT. As in Unit 3, the model trains on its own attempts, so a step that goes wrong makes the next batch's data worse and a run can collapse. Here the signal is also noisier, one score per attempt instead of a target for every token.
 
 ## From the base model or from SFT
 

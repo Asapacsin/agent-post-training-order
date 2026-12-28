@@ -23,24 +23,8 @@ A sandbox makes each rollout slower in ways that don't show up on the GPU. The c
 The model's code can read anything inside the sandbox. A stuck agent often prints its environment variables or searches for config files, as a person would when debugging, and whatever it finds ends up in traces that get logged, uploaded and turned into datasets.
 
 - **No tokens in the sandbox's environment.** Many task definitions forward variables from the launching machine, like the `task.toml` of a Harbor task. Check what each task passes in, and remove anything with `TOKEN`, `KEY`, `SECRET` or `PASSWORD` in its name.
-- **Not even through another process.** A process can read, through `/proc`, the environment of other processes run by the same user, which is how the first reward of Unit 4 left the job's Hugging Face token readable ([Unit 4, reward hacking](../unit4/reward-hacking)). In the hands-on job the trainer holds a token to push the model and the environment server runs next to it, so the [data-analysis environment](https://github.com/openenv/OpenEnv/tree/main/envs/data_analysis_env) stacks several layers:
-  - A clean environment, so no token is copied into a session's worker.
-  - Its own unprivileged user per session, so its code can't read the trainer's or the server's environment or memory. This is the boundary that protects the token.
-  - A **seccomp filter**, so the model's code can't open a connection to the internet or to anything on the same machine.
-  - An **audit hook** inside the interpreter, as an extra layer on top of the others.
-
-  Before training, the script also prints the names of the variables that model code can see and stops if any looks like a secret. For stronger isolation, run the sandbox on a machine without the token.
+- **Not even through another process.** A process can read, through `/proc`, the environment of other processes run by the same user, which is how the first reward of Unit 4 left the job's Hugging Face token readable ([Unit 4, reward hacking](../unit4/reward-hacking)). In the hands-on job the trainer holds a token to push the model and the environment server runs next to it, so the [data-analysis environment](https://github.com/openenv/OpenEnv/tree/main/envs/data_analysis_env) keeps the token out of reach with a clean environment and its own user per session, and adds a seccomp filter and an audit hook (see [What runs the code](../unit5/openenv#what-runs-the-code) in Unit 5). Before training, the script also prints the names of the variables that model code can see and stops if any looks like a secret. For stronger isolation, run the sandbox on a machine without the token.
 - **Scan before you upload.** Before pushing traces, completions or logs anywhere, even to a private repo, search them for token patterns like `hf_`, `sk-`, `ghp_` and `AKIA`, as the Unit 5 script does. For harness traces, `safeagents scrub` ([below](#check-every-tool-call)) masks API keys, tokens, auth headers and private keys in JSON, JSON lines or plain text.
-
-<details>
-<summary>How the data-analysis environment's layers work</summary>
-
-- Each session's worker gets an environment built from an allowlist (`PATH`, the locale and `HOME`), so no token is copied into it.
-- Each session runs as its own unprivileged user, so the operating system doesn't let its code read the trainer's or the server's environment or memory, or touch another session.
-- Each session's worker installs a **seccomp filter**, a list of system calls the kernel refuses, that stops it from creating sockets. The filter needs no special permission, so it works in HF Jobs containers, where the server logs `network: blocked by seccomp`. With the `CAP_SYS_ADMIN` capability, which HF Jobs doesn't grant, the sessions would also get their own network namespace with no network interface at all.
-- The **audit hook** blocks sockets, subprocesses, `ctypes` and reads outside the task's files. Python code can get around a hook, so it's only an extra layer.
-
-</details>
 
 > [!WARNING]
 > If a token ever ends up in a trace, revoke it first and clean up afterwards. A private repo isn't a safe place for a live token.

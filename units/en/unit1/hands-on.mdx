@@ -72,7 +72,7 @@ hf jobs uv run \
 
 The command passes no token. The job only downloads a public model and a public dataset, and pushes nothing, so the code the model writes has no token to find.
 
-It takes 10 to 15 minutes on an L4 GPU (`l4x1`, $0.80 per hour), so around $0.20. L4 GPUs are sometimes all taken: if your job stays in `SCHEDULING`, see the tip in [Setup](../unit0/setup#3-run-your-first-job).
+It takes 10 to 15 minutes on an L4 GPU (`l4x1`, $0.80 per hour), so around $0.20. L4 GPUs are sometimes all taken. If your job stays in `SCHEDULING`, see the tip in [Setup](../unit0/setup#3-run-your-first-job).
 
 You can also hand this page to your code agent. It can read the `.md` version and run the same command. See [Working through the course with your agent](../unit0/onboarding#working-through-the-course-with-your-agent).
 
@@ -95,7 +95,7 @@ What each line means:
 
 After them, the job prints a `FINAL COMPARISON` block with one score per model. With a single model there's nothing to compare, so you won't see a `[compare]` line yet. It appears in Unit 2, when you evaluate two models in the same job.
 
-We ran this evaluation five times for Qwen3-1.7B, each with three runs per problem, and got scores between **0.467** and **0.499**, **0.490** on average. Later evaluations gave between 0.465 and 0.511 (0.486 in the output above). The recovery rate was between 25.7% and 35.0% in every evaluation where we measured it. The agent samples at temperature 1.0, so every run gives a slightly different number, as described in [Evaluating agents](./evaluating-agents). If you get something between about 0.46 and 0.52, your run worked. Write down your score and your recovery rate. Units 2 to 4 evaluate the base model again in the same job as each trained model and compare the two there, so this run is a check that your setup works and a reference for what the base model does. Unit 5 measures a new baseline, for its own task and model.
+We ran this evaluation five times for Qwen3-1.7B, each with three runs per problem, and got scores between **0.467** and **0.499**, **0.490** on average. Later evaluations gave between 0.465 and 0.511 (0.486 in the output above). The recovery rate was between 25.7% and 35.0% in every evaluation where we measured it. The agent samples at temperature 1.0, so every run gives a slightly different number, as described in [Evaluating agents](./evaluating-agents). If you get something between about 0.46 and 0.52, your run worked. Write down your score and your recovery rate. Units 2 to 4 evaluate the base model again in the same job as each trained model and compare the two there, so this run checks that your setup works and shows what the base model does. Unit 5 measures a new baseline for its own task and model.
 
 ## If something looks wrong
 

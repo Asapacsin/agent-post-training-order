@@ -72,15 +72,12 @@ Another evaluation, in a job without the base model, gave 20.0% (260 of 771). Ov
 
 The SFT model makes errors less often, but when it does, it fixes them less often than the model it started from. This is what you'd expect from the traces it learned from. Only 4.7% of them had a tool error, so the student saw almost no examples of reading an error and trying again. At evaluation it meets them much more often.
 
-Part of the drop can also come from which runs are counted. The SFT model's errors tend to fall on harder problems, where fixing them is harder too ([Unit 1](../unit1/evaluating-agents#a-second-number-recovery) explains this). And in Jobs 4 and 5 the gap alone, 5.9 and 4.6 points, is within the noise of one comparison. It pointed the same way in all five jobs, which is why we trust the direction.
+Part of the drop can also come from which runs are counted. The SFT model's errors tend to fall on harder problems, where fixing them is harder too ([Unit 1](../unit1/evaluating-agents#a-second-number-recovery) explains this). And in Jobs 4 and 5 the gap alone, 5.9 and 4.6 points, is within the noise of one comparison, since each rate rests on a few dozen recoveries. It pointed the same way in all five jobs, which is why we trust the direction.
 
 <figure class="image text-center" style="container-type: inline-size;">
   <iframe src="https://training-agents-course-figures.static.hf.space/unit2-errors-train-vs-eval.html" title="Tool errors in training and at evaluation" width="100%" style="border: 0; height: max(502px, min(calc(421px + 100cqw * 0.2), calc((628px - 100cqw) * 9999)));" loading="lazy"></iframe>
   <figcaption>Left, the 1,380 traces the student trained on, where 65 have a tool error and all of them end with a fix. Right, the 771 evaluation runs of the SFT model in Job 4 of the table above, where 270 hit a tool error and 60 of them still passed every test. Switch to the base model to see the same evaluation before training.</figcaption>
 </figure>
-
-
-These numbers come from a few dozen recoveries per run, and the same model gave 13.2% in one evaluation and 20.0% in another. The direction, though, matched in every evaluation, and it matches what's in the training data.
 
 > [!TIP]
 > **If a trained model scores far below the base model**, look at what it wrote before you blame the training. Run a few problems with `--print-samples 3`. Tool calls with extra brackets or broken JSON point to how the checkpoint is served, not to the weights. The course training scripts patch the saved files after training and pin their package versions to avoid this. [A trained model looks broken](../unit0/troubleshooting#a-trained-model-looks-broken) has the details.

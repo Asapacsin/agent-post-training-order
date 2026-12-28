@@ -8,7 +8,7 @@ As RL training goes on, the model often becomes more and more certain, and the a
 
 ## Loss variants
 
-The original GRPO loss has been changed many times since it appeared. Most variants differ in two things: how the loss of each token is averaged across the batch, and how much a single update is allowed to change the model. TRL implements several of them through `loss_type`, `importance_sampling_level` and related options. A few names you'll see:
+The original GRPO loss has been changed many times since it appeared. Most variants differ in how the loss of each token is averaged across the batch and in how much a single update is allowed to change the model. TRL implements several of them through `loss_type`, `importance_sampling_level` and related options. A few names you'll see:
 
 - **DAPO** (Decoupled Clip and Dynamic sAmpling Policy Optimization): averages over all the tokens in the batch, so long completions don't count less per token. It also drops groups that teach nothing and samples new ones to fill the batch, and raises the upper clipping limit (see [Clipping the ratio](#clipping-the-ratio)) so unlikely tokens can grow faster (`epsilon_high` in TRL). With `loss_type="dapo"`, TRL takes only the averaging. It doesn't drop or resample groups.
 - **Dr. GRPO** (GRPO Done Right): removes the division by the group's standard deviation and by the completion length, two terms its authors argue bias the update.
@@ -22,7 +22,7 @@ TRL writes each token's loss with the **ratio** of its probability under the cur
 
 ## Rewards from a model
 
-Tests make an ideal reward, but many tasks have no tests. Then the reward comes from another model: a **reward model** trained on human preferences, or a large model used as a **judge** with a rubric that describes what a good answer looks like. These rewards are easier to hack than tests, because the judge has its own blind spots, so check the outputs even more carefully.
+Tests make an ideal reward, but many tasks have no tests. Then the reward comes from another model, either a **reward model** trained on human preferences or a large model used as a **judge** with a rubric that describes what a good answer looks like. These rewards are easier to hack than tests, because the judge has its own blind spots, so check the outputs even more carefully.
 
 ## Feedback richer than a number
 
@@ -30,4 +30,4 @@ A reward compresses everything into one number. When the environment gives riche
 
 ## Generation and training don't see the same model
 
-In our script vLLM generates the attempts and the trainer computes the loss. They're two different implementations, and with different numeric precision and kernels they can give slightly different probabilities for the same tokens. When the gap grows, the update is computed for a slightly different model than the one that generated the data. TRL can correct for this with importance sampling (`vllm_importance_sampling_correction`, on by default), which reweights each token by how much more or less likely the trainer finds it than vLLM did. If a run behaves strangely, this is one of the things to check.
+In our script vLLM generates the attempts and the trainer computes the loss. They're two different implementations, and with different numeric precision and kernels they can give slightly different probabilities for the same tokens. When the gap grows, the update is computed for a slightly different model than the one that generated the data. TRL can correct for this with importance sampling (`vllm_importance_sampling_correction`, on by default), which reweights each attempt by how much more or less likely the trainer finds it than vLLM did, and by default leaves out attempts where the two disagree too much. [Async RL](../unit6/async-rl#the-price-stale-attempts) in Unit 6 explains why this weighting works, there applied per token. If a run behaves strangely, this is one of the things to check.

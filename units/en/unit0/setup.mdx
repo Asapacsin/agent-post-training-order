@@ -71,7 +71,7 @@ hf jobs cancel <job_id>    # stop a job
 ```
 
 > [!TIP]
-> **If a job stays in `SCHEDULING`**, the GPU you asked for is busy (you aren't billed while it waits). Check the live availability on [your Jobs settings page](https://huggingface.co/settings/jobs?type=availability) and pick a flavor with the same GPU memory: for the `l4x1` commands in this course, `a10g-small` or `a10g-large`. Add `--scheduling-timeout 30m` to make a job fail instead of waiting for hours ([Jobs configuration](https://huggingface.co/docs/hub/jobs-configuration)).
+> **If a job stays in `SCHEDULING`**, the GPU you asked for is busy (you aren't billed while it waits). Check the live availability on [your Jobs settings page](https://huggingface.co/settings/jobs?type=availability) and pick a flavor with the same GPU memory. For the `l4x1` commands in this course, use `a10g-large` ($1.50 per hour, against $0.80 for `l4x1`). `a10g-small` has the same GPU memory but less RAM than `l4x1`, and can run out of memory. Add `--scheduling-timeout 30m` to make a job fail instead of waiting for hours ([Jobs configuration](https://huggingface.co/docs/hub/jobs-configuration)).
 
 The course scripts run with `hf jobs uv run`, a variant that runs a Python script and installs the dependencies listed at the top of the file. You'll use it for the first time in Unit 1.
 

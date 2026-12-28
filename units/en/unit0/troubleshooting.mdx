@@ -53,4 +53,4 @@ You find a string starting with `hf_` in something a job printed or saved. Revok
 
 ## A script fails after you change package versions
 
-An unknown argument, or a package that can't be installed, after you change a version in a script's header. Libraries change between versions (transformers v5 removed `warmup_ratio`, for example), and they depend on each other: the TRL version limits vLLM, which limits transformers and PyTorch. Keep the pinned versions, which are the ones we ran. If you change one, change them together and check that they resolve with `uv pip compile`.
+An unknown argument, or a package that can't be installed, after you change a version in a script's header. Libraries change between versions (transformers v5 removed `warmup_ratio`, for example), and they depend on each other. The TRL version limits vLLM, which limits transformers and PyTorch. Keep the pinned versions, which are the ones we ran. If you change one, change them together and check that they resolve with `uv pip compile`.

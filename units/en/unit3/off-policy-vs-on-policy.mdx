@@ -14,7 +14,9 @@ In **on-policy** distillation, the student generates the sequences. At each trai
 
 1. The student writes **completions**, the text it generates after each prompt, for a batch of prompts.
 2. The teacher reads those completions and gives its probabilities for every token.
-3. The student is trained to move its probabilities towards the teacher's, on its own text.
+3. The student is trained to move its probabilities toward the teacher's, on its own text.
+
+In step 2 the teacher doesn't generate anything. It reads the prompt and the student's completion as one sequence and gives its next-token probabilities at every position in a single forward pass, the same way SFT computes the loss over a whole trace at once. Writing a 200-token completion (an illustrative length) takes 200 passes, one after another, while scoring it takes one, which is why scoring is much faster than generation even with a bigger teacher.
 
 Compared with the loop you saw in [Unit 1](../unit1/vocabulary#how-the-terms-fit-together), the student now runs the rollouts itself, and the teacher's probabilities take the place of a reward.
 
@@ -44,7 +46,7 @@ Generation now happens during training, so the student has to write new completi
 
 ## In TRL
 
-TRL's `DistillationTrainer` (version 1.18) is on-policy. It generates with the student, using vLLM for speed, and computes the loss against a teacher model loaded next to it. Its `beta` option picks the divergence: forward KL at `0.0`, reverse KL at `1.0` (the default), and a mix of the two in between, the generalized Jensen-Shannon divergence. The [advanced page](./advanced) explains when each one fits better.
+In TRL 1.20, `DistillationTrainer` is on-policy. It generates with the student, using vLLM for speed, and computes the loss against a teacher model loaded next to it. Its `beta` option picks the divergence, forward KL at `0.0`, reverse KL at `1.0` (the default), and a mix of the two in between, the generalized Jensen-Shannon divergence. The [advanced page](./advanced) explains when each one fits better.
 
 > [!TIP]
 > **In frontier models.** Several labs use on-policy distillation to merge RL experts into one model. They train one expert per domain with RL, then the student answers prompts from every domain and each prompt's expert scores the answer token by token. Xiaomi named this multi-teacher on-policy distillation (MOPD) for MiMo-V2-Flash, and DeepSeek-V4 uses more than ten domain teachers. The [MOPD article](https://huggingface.co/blog/sergiopaniego/mopd-trl) lists the models that use it and runs the recipe in TRL.
