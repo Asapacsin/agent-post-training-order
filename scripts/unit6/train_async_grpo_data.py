@@ -8,8 +8,8 @@
 #     "datasets==5.2.0",
 #     "trackio==0.47.0",
 #     "kernels==0.19.3",
-#     "openenv==1.1.0",
-#     "openenv-data-analysis-env @ git+https://github.com/openenv/OpenEnv@v1.1.0#subdirectory=envs/data_analysis_env",
+#     "openenv==1.2.0",
+#     "openenv-data-analysis-env @ git+https://github.com/openenv/OpenEnv@v1.2.0#subdirectory=envs/data_analysis_env",
 #     "flash-linear-attention==0.6.2",  # fast kernels for Qwen3.5's gated DeltaNet layers (else a slow PyTorch fallback)
 # ]
 # ///
@@ -134,10 +134,10 @@ def redact(text: str) -> str:
 
 # OpenEnv's data_analysis_env, at a pinned commit. The same line is in the dependencies above: this
 # process gets the client from it, and the server gets its own copy (see prepare_server_runtime).
-DATA_ANALYSIS_ENV = "openenv-data-analysis-env @ git+https://github.com/openenv/OpenEnv@v1.1.0#subdirectory=envs/data_analysis_env"
+DATA_ANALYSIS_ENV = "openenv-data-analysis-env @ git+https://github.com/openenv/OpenEnv@v1.2.0#subdirectory=envs/data_analysis_env"
 SERVER_REQUIREMENTS = [
     DATA_ANALYSIS_ENV,
-    "openenv==1.1.0",
+    "openenv==1.2.0",
     "pandas==3.1.1",
     "numpy==2.5.5",
     "scikit-learn==1.9.1",
