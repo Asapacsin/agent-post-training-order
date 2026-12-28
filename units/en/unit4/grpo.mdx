@@ -20,7 +20,7 @@ TRL adds a tiny number (0.0001) to the standard deviation, so a group where ever
   <figcaption>One group of 8 attempts at the same problem. Try a new group, or one where every attempt passes or fails.</figcaption>
 </figure>
 
-Older RL methods for language models, like PPO, train a second network, the **critic**, to predict the expected reward of each partial answer. GRPO replaces it with the group average and saves the memory and work of a second model.
+Older RL methods for language models, like PPO, train a second network, the **critic**, to predict the expected reward of each partial answer. The reward minus that prediction tells the trainer how much better than expected an attempt was. The subtracted value is called a **baseline**, unrelated to the baseline evaluation of Unit 1. Subtracting a baseline doesn't change the update on average and makes it less noisy (see the Deep RL Course on [why the update is noisy](https://huggingface.co/learn/deep-rl-course/unit6/variance-problem) and [how a baseline helps](https://huggingface.co/learn/deep-rl-course/unit6/advantage-actor-critic)). GRPO uses the group average as its baseline, which saves the memory and work of a second model.
 
 ## How the update works
 
@@ -28,7 +28,7 @@ Like the [SFT loss](../unit2/completion-only-loss#the-loss-on-the-counted-tokens
 
 $$\text{loss}_t = -A \, \log p(x_t \mid x_1, \ldots, x_{t-1})$$
 
-The notation is Unit 2's, with \\( x_1, \ldots, x_{t-1} \\) including the prompt and \\( A \\) the attempt's advantage. Lowering this loss raises the token's log-probability when \\( A \\) is positive and lowers it when \\( A \\) is negative, more so for a larger \\( A \\). Methods that weight the log-probabilities of the model's own tokens with a score are called **policy gradient** methods, and GRPO is one of them.
+The notation is Unit 2's, with \\( x_1, \ldots, x_{t-1} \\) including the prompt and \\( A \\) the attempt's advantage. Lowering this loss raises the token's log-probability when \\( A \\) is positive and lowers it when \\( A \\) is negative, more so for a larger \\( A \\). Methods that weight the log-probabilities of the model's own tokens with a score are called **policy gradient** methods, and GRPO is one of them. The formula assumes the attempts come from the model being updated. The [advanced page](./advanced#generation-and-training-dont-see-the-same-model) covers the correction TRL applies when they don't. The Deep RL Course derives the [policy gradient](https://huggingface.co/learn/deep-rl-course/unit4/policy-gradient) step by step.
 
 The push also depends on the token. The gradient of \\( \log p \\) with respect to the sampled token's **logit**, the score the softmax turns into a probability, is \\( 1 - p \\). So the logit of a token the model was already sure of, with \\( p \\) close to 1, barely moves, and the logit of an unlikely one moves the most.
 
@@ -63,9 +63,13 @@ TRL's `GRPOTrainer` adds some improvements from later papers. These are the sett
 |---|---|---|
 | `num_generations` | 8 | attempts per prompt, the size of the group |
 | `beta` | 0.0 | weight of a [KL divergence](../unit3/teacher-and-student#from-one-token-to-a-distribution) penalty, added to each token's loss, that keeps the model close to a frozen copy of the starting model, the **reference model**. At 0.0 the penalty is off and the reference model isn't loaded, which saves memory. Not the same `beta` as in Unit 3's `DistillationTrainer` |
-| `loss_type` | `"dapo"` | how the per-token losses are averaged into one number. `"dapo"` divides their sum by the number of tokens in the whole batch, so every token counts the same in long and short attempts. The [advanced page](./advanced) covers the variants |
+| `loss_type` | `"dapo"` | how the per-token losses are averaged into one number. `"dapo"` divides their sum by the number of tokens in the whole batch, as explained below. The [advanced page](./advanced) covers the variants |
 | `scale_rewards` | `"group"` | divide by the group's standard deviation, as in step 3 |
 | `epsilon` | 0.2 | the clipping range, which limits how far one update can change a token's probability compared with the model that generated it. It only matters when the weights change between generating a batch and training on it, for example with `num_iterations` (updates per batch, default 1) above 1, so not in our script. The [advanced page](./advanced#clipping-the-ratio) shows how it works |
+
+The original GRPO had the KL penalty on. TRL turns it off by default because later studies, such as [Open-Reasoner-Zero](https://huggingface.co/papers/2503.24290) and [DAPO](https://huggingface.co/papers/2503.14476), found that GRPO trains well without it ([TRL docs](https://huggingface.co/docs/trl/grpo_trainer#computing-the-loss)). Without the penalty nothing in the loss pulls the model back toward where it started, so check that it didn't drift on a task it never trained on. In this unit that check is GSM8K, where the GRPO model scored about the same as the base model ([Our results](./evaluate#our-results)).
+
+The original GRPO loss averaged the token losses of each attempt first. A wrong attempt of 100 tokens then weighed as much in total as a wrong attempt of 10 tokens (illustrative lengths), and each of its tokens got a tenth of the push. Long wrong answers cost less per token, which can make completions grow, and `"dapo"` avoids it ([TRL loss types](https://huggingface.co/docs/trl/grpo_trainer#loss-types)).
 
 ## Check yourself
 

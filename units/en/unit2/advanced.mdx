@@ -4,7 +4,7 @@ This page is optional. It covers details that matter once you build your own tra
 
 ## SFT before RL
 
-SFT is often the first step of a longer recipe. The model learns the format and the basic behavior from traces, and then reinforcement learning improves it from a score on its own attempts. Unit 4 tries this with the SFT model from this unit, and GRPO on top of it gives a gain too small to tell apart from noise (see "Starting from SFT" in Unit 4). Once the model solves most training problems in every attempt, all its attempts on a problem get the same reward and give RL no signal, so on a task this easy SFT already takes most of the gain.
+SFT is often the first step of a longer recipe. The model learns the format and the basic behavior from traces, and then reinforcement learning improves it from a score on its own attempts. Unit 4 tries this with the SFT model from this unit, and GRPO on top of it gives a gain too small to tell apart from noise (see [Starting from SFT](../unit4/evaluate#starting-from-sft) in Unit 4). GRPO, the method of Unit 4, samples eight attempts per problem and learns from how each attempt's reward compares with the others, so a problem solved in all eight gives no signal ([When a group teaches nothing](../unit4/grpo#when-a-group-teaches-nothing)). After SFT many training problems are solved in all eight, a likely reason why GRPO added so little. On a task this easy, SFT had already taken most of the gain.
 
 ## LoRA
 
@@ -17,6 +17,8 @@ from peft import LoraConfig
 
 trainer = SFTTrainer(..., peft_config=LoraConfig(r=16, lora_alpha=32, target_modules="all-linear"))
 ```
+
+LoRA learns the change to each adapted weight matrix as the product of two thin matrices, and `r`, the rank, is their shared inner dimension. Here it adapts every linear layer except the output layer. LoRA multiplies the output of the two matrices by `lora_alpha / r`, so `lora_alpha` sets how strongly they change the layer, and it's often set to twice `r`. The LLM Course's [LoRA page](https://huggingface.co/learn/llm-course/chapter11/4) explains both.
 
 LoRA usually needs a higher learning rate than full fine-tuning, around 1e-4 instead of 1e-5. See [LoRA without regret](https://huggingface.co/docs/trl/lora_without_regret) in the TRL docs for how close it gets to full fine-tuning and which settings matter.
 

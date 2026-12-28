@@ -1,6 +1,6 @@
 # Hands-on: train asynchronously
 
-In this exercise you train the Unit 5 agent again, with the same tasks, environment, prompt, tools and limit of ten turns, but with `AsyncGRPOTrainer` instead of `GRPOTrainer`. The script is [`scripts/unit6/train_async_grpo_data.py`](https://github.com/huggingface/training-agents-course/blob/main/scripts/unit6/train_async_grpo_data.py). One HF Job with two GPUs starts three things: the data-analysis environment server, a vLLM server on one GPU, and the trainer on the other.
+In this exercise you train the Unit 5 agent again, with the same tasks, environment, prompt, tools and limit of ten turns, but with `AsyncGRPOTrainer` instead of `GRPOTrainer`. The script is [`scripts/unit6/train_async_grpo_data.py`](https://github.com/huggingface/training-agents-course/blob/main/scripts/unit6/train_async_grpo_data.py). One HF Job with two GPUs starts the data-analysis environment server, a vLLM server on one GPU and the trainer on the other.
 
 ## Run it
 
@@ -72,7 +72,7 @@ There's no `use_vllm` option. The script starts a vLLM server on the second GPU 
 
 ## Training settings
 
-The Default column is what `AsyncGRPOConfig` uses in TRL 1.18 when a setting isn't passed:
+The Default column is what `AsyncGRPOConfig` uses in TRL 1.20 when a setting isn't passed:
 
 | Setting | Value | Default | Why |
 |---|---|---|---|

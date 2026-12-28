@@ -59,7 +59,24 @@ TRL looks at three kinds of methods:
 - **Every other public method becomes a tool.** TRL builds the tool schema from the method's name, type hints and docstring, so the docstring is what the model reads as the tool description. The tools match the ones the evaluation script gives the model.
 - **`get_reward`**, if present, makes the environment own the reward. TRL calls it once per finished episode. Ours sends the answer to the environment's `submit_answer` in the episode's own session, and the environment grades it and returns 1 or 0. No reward function scores anything.
 
-The class's `submit_answer` only records the answer, so both endings of an episode are graded the same way. When the model answers with a final reply instead of a tool call, the full script hands that reply to the class through a reward function of weight 0, which TRL calls before `get_reward` and which sees the finished conversation. The same function catches a `submit_answer` written in the last turn, which TRL doesn't execute. An episode with no answer gets 0.
+The class's `submit_answer` only records the answer, so both endings of an episode are graded the same way. When the model answers with a final reply instead of a tool call, the script hands that reply to the class through `record_final_reply`, a reward function of weight 0, which TRL calls before `get_reward` and which sees the finished conversation. The same function catches a `submit_answer` written in the last turn, which TRL doesn't execute. An episode with no answer gets 0.
+
+Here is that function without the logging and the checks:
+
+```python
+def record_final_reply(completions, environments, **kwargs):
+    for completion, env in zip(completions, environments):
+        last = completion[-1]
+        calls = _calls_of(last)  # (name, arguments) of each tool call in the last turn
+        if not calls:
+            env.final_text = last["content"]  # a final reply without a tool call
+        elif env.submitted is None:
+            for name, args in calls:  # a submit_answer in the last turn, which TRL doesn't execute
+                if name == "submit_answer" and "answer" in args:
+                    env.submitted = str(args["answer"])
+                    break
+    return [0.0] * len(completions)
+```
 
 As in the evaluation harness, the tool output is cut to 2,000 characters, so a long traceback or a full table printed by mistake can't fill the context, and code that prints nothing returns its exit code, so the model can tell a silent success from a silent failure.
 
@@ -72,7 +89,7 @@ Environments for agents are usually described in four parts:
 - the **backend**, where the actions run and the state lives, the environment server and its sandboxed sessions behind `self.client`.
 - the **reward**, how the episode is scored at the end, the grade `get_reward` asks for.
 
-All four sit inside the loop from the [OpenEnv page](./openenv): `reset()` starts the episode, every tool call is a `step()`, and the episode is done when the model submits, answers without a tool call or hits a limit.
+All four sit inside the loop from the [OpenEnv page](./openenv). `reset()` starts the episode and `run_python` goes to the environment's `call_tool`. When the episode ends, `get_reward` sends the recorded answer through `step`, and the answer is fixed by the first `submit_answer`, a reply without a tool call or the last turn.
 
 <figure class="image text-center" style="container-type: inline-size;">
   <iframe src="https://training-agents-course-figures.static.hf.space/unit5-env-anatomy.html" title="The four parts of an environment" width="100%" style="border: 0; height: max(calc(2354px - 100cqw * 1.3), min(calc(3530px - 100cqw * 3), calc((304px - 100cqw) * 9999)), min(calc(3277px - 100cqw * 3), calc((356px - 100cqw) * 9999)));" loading="lazy"></iframe>

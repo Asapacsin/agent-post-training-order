@@ -50,7 +50,7 @@ The job takes about 25 minutes, 12 to 15 of them training, around $1, and shows 
 
 Every 20 steps the job logs an `eval_reward`, the mean reward on the 32 held-out tasks. In our run it went from 0.203 before training to 0.344 at step 20 and 0.422 at step 40. Your values will differ. With 32 tasks and 2 episodes each, a difference of a few hundredths is noise, and even 0.1 is less than it looks. These tasks come from the eval split the evaluation page uses. If you start tuning settings by watching `eval_reward`, score a slice of the training tasks instead, or your final evaluation stops being held out.
 
-The script also logs how the episodes of each step ended: `episode/ended_submit` (the model called `submit_answer`), `episode/ended_text` (it replied without a tool call) and `episode/ended_out_of_turns` (it used all ten turns without answering). A run that explores the data and never answers gets 0, however good its analysis was, so these shares explain a good part of the reward.
+The script also logs how the episodes of each step ended, with `episode/ended_submit` (the model called `submit_answer`), `episode/ended_text` (it replied without a tool call) and `episode/ended_out_of_turns` (it used all ten turns without answering). A run that explores the data and never answers gets 0, however good its analysis was, so these shares explain a good part of the reward.
 
 <figure class="image text-center" style="container-type: inline-size;">
   <iframe src="https://training-agents-course-figures.static.hf.space/unit5-eval-reward.html" title="Reward during GRPO in the environment" width="100%" style="border: 0; height: max(514px, min(calc(697px - 100cqw * 0.4), calc((464px - 100cqw) * 9999)));" loading="lazy"></iframe>

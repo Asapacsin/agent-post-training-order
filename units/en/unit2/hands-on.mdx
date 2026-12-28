@@ -42,7 +42,7 @@ hf jobs uv run \
   --trackio-space-id <you>/training-agents-course-trackio
 ```
 
-`--trackio-space-id` sends the training curves to a Trackio Space in your account. If the Space doesn't exist yet, the script creates it private, like the model repo (see [Trackio](../unit0/onboarding#trackio-where-training-curves-live) in Unit 0). Open it on the Hub to watch the loss while the job runs. The Space needs a PRO subscription, so without PRO leave out the flag and read the loss in the job logs (see the tip in [Trackio](../unit0/onboarding#trackio-where-training-curves-live)). At the end of training the logs show a warning that Trackio could not freeze the Space. You can ignore it. The automatic frozen copy of the dashboard is public by default, so it's skipped. Unit 7 shows how to make one yourself when you want to share your curves.
+`--trackio-space-id` sends the training curves to a Trackio Space in your account. If the Space doesn't exist yet, the script creates it private, like the model repo (see [Trackio](../unit0/onboarding#trackio-where-training-curves-live) in Unit 0). Open it on the Hub to watch the loss while the job runs. The Space needs a PRO subscription, so without PRO leave out the flag and read the loss in the job logs (see the tip in [Trackio](../unit0/onboarding#trackio-where-training-curves-live)). At the end of training the logs warn that Trackio could not freeze the Space, that is, publish a read-only copy of the dashboard. That copy would be public, so it's skipped, and you can ignore the warning. [Unit 7](../unit7/conclusion#where-to-go-next) shows how to make one yourself.
 
 
 It takes about 12 minutes on an A100 (`a100-large`, $2.50 per hour), so around $0.50. Training itself is about 5 minutes. The rest is installing packages and downloading the model.
@@ -74,6 +74,8 @@ You can follow these numbers in the `train/loss` curve on your Trackio Space. If
   <figcaption>The training loss of our latest run of this script. The grey band is the range over our three runs. The loss falls fast in the first 15 steps, then slowly to about 0.18 at step 170.</figcaption>
 </figure>
 
+The training loss is measured on traces the model trains on, so it can't show when the model starts to **overfit**, learning its training data so closely that it does worse on new problems. For that you need held-out data. The evaluation on the next page scores the final model on held-out problems, and [Try a change](#try-a-change) compares one epoch with two. The LLM Course's [Understanding Learning Curves](https://huggingface.co/learn/llm-course/chapter3/5) shows what overfitting looks like in the curves.
+
 ## Inside the script
 
 Most of `train_sft.py` handles the command-line flags, Trackio and the upload. The training itself is this:
@@ -96,6 +98,7 @@ trainer = SFTTrainer(
         lr_scheduler_type="cosine",
         warmup_steps=0.05,  # a fraction of the total steps
         gradient_accumulation_steps=2,
+        logging_steps=5,
         max_length=4096,
     ),
 )
@@ -106,7 +109,9 @@ Each row has a `messages` column with the conversation and a `tools` column with
 
 ## Training settings
 
-The settings below use a few more terms. The **learning rate** sets how big each update is, and a **cosine schedule** lowers it smoothly during training, after a short **warmup** where it rises from zero. When a batch doesn't fit in memory, **gradient accumulation** adds up several smaller batches before each update, and **gradient checkpointing** saves memory by recomputing some values instead of storing them. **bf16** is a 16-bit number format that halves memory compared with 32-bit. TRL turns on gradient checkpointing and bf16 by default, so the script doesn't set them.
+The settings below use a few more terms. The **optimizer**, AdamW by default, is the algorithm that turns the gradients of each batch into an update of the weights. The **learning rate** sets how big each update is, and a **cosine schedule** lowers it smoothly during training, after a short **warmup** where it rises from zero.
+
+When a batch doesn't fit in memory, **gradient accumulation** adds up several smaller batches before each update, and **gradient checkpointing** (also called activation checkpointing) saves memory by recomputing some values instead of storing them. **bf16** is a 16-bit number format. With it on, TRL runs most of the computation in bf16, which is faster and keeps smaller activations, while the weights and optimizer state stay in 32-bit. TRL turns on gradient checkpointing and bf16 by default, so the script doesn't set them. The LLM Course's [A full training loop](https://huggingface.co/learn/llm-course/chapter3/4) shows the optimizer and the learning rate schedule in code, and TRL's [Reducing memory usage](https://huggingface.co/docs/trl/reducing_memory_usage) covers more ways to save memory.
 
 The script updates every weight of the model, which is called **full fine-tuning**. For a 1.7B model that fits on one A100, so the script doesn't use LoRA, a lighter method that trains a small set of extra weights. The [advanced page](./advanced) explains when you'd want it.
 
@@ -120,6 +125,7 @@ These are the settings `train_sft.py` changes from TRL's defaults, so you know w
 | `learning_rate` | 1e-5 | 2e-5 | a common value for full fine-tuning of a small model |
 | `lr_scheduler_type`, `warmup_steps` | cosine, 5% of the steps | linear, no warmup | a smooth decay after a short warmup |
 | `gradient_accumulation_steps` | 2 | 1 | 16 traces per update, processed 8 at a time (the default batch size per device) |
+| `logging_steps` | 5 | 10 | a denser loss curve |
 | `max_length` | 4096 tokens | 1024 tokens | the longest trace is about 3,800 tokens, and half are under 500 (median 483) |
 
 ## Try a change

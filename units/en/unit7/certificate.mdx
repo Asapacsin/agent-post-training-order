@@ -109,7 +109,7 @@ Your model is evaluated on 101 data-analysis tasks written for the course and ne
 
 ### One evaluation
 
-Each submission runs in a job of its own, and that job evaluates two models: the base model `Qwen/Qwen3.5-2B` and yours.
+Each submission runs in a job of its own, and that job evaluates two models, the base model `Qwen/Qwen3.5-2B` and yours.
 
 <figure class="image text-center" style="container-type: inline-size;">
   <iframe src="https://training-agents-course-figures.static.hf.space/unit7-submission-flow.html" title="How a submission is graded" width="100%" style="border: 0; height: max(calc(1079px - 100cqw * 0.35), min(calc(1553px - 100cqw * 1.25), calc((396px - 100cqw) * 9999)), min(calc(1128px - 100cqw * 0.3), calc((572px - 100cqw) * 9999)));" loading="lazy"></iframe>
@@ -133,7 +133,7 @@ We checked the rule on the hidden tasks before opening the certificate, with the
 
 ### Why the base model runs in your job
 
-The base model's own score moves from one job to the next: on the same 61 public tasks it scored 0.174, 0.191 and 0.217 in three of our jobs, a spread larger than the minimum gain. Running both models in one job gives them the same conditions and compares each task with itself, as [Unit 4](../unit4/certificate#why-the-base-model-runs-in-your-job) explains.
+The base model's own score moves from one job to the next. On the same 61 public tasks it scored 0.174, 0.191 and 0.217 in three of our jobs, a spread larger than the minimum gain. Running both models in one job gives them the same conditions and compares each task with itself, as [Unit 4](../unit4/certificate#why-the-base-model-runs-in-your-job) explains.
 
 <figure class="image text-center" style="container-type: inline-size;">
   <iframe src="https://training-agents-course-figures.static.hf.space/unit7-why-paired.html" title="Why the base model runs in your job" width="100%" style="border: 0; height: max(calc(377px - 100cqw * 0.1), min(calc(664px - 100cqw * 0.2), calc((572px - 100cqw) * 9999)));" loading="lazy"></iframe>

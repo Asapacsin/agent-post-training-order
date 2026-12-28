@@ -40,7 +40,7 @@ The course uses three words for one run of the agent, each in a specific context
 And a few words for training itself:
 
 - **Reward:** a number that says how good a rollout was. In the running example it's the fraction of the problem's tests passed, the same number this unit calls the score.
-- **Trainer:** the code that takes trajectories, plus a reward or a teacher's probabilities when the method uses them, and updates the model's weights. In this course the trainers come from [TRL](https://huggingface.co/docs/trl).
+- **Trainer:** the code that takes trajectories, plus a reward or a teacher's probabilities when the method uses them, and updates the model's weights in small steps based on that signal. In this course the trainers come from [TRL](https://huggingface.co/docs/trl).
 
 Other terms, like episode, policy or attempt, are defined where the course first uses them.
 

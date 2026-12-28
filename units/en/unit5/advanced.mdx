@@ -35,6 +35,12 @@ A valid task can still teach nothing, when all attempts get the same reward and 
 
 Real tasks often need several checks. An OpenEnv environment can describe its reward as a **rubric** built from `openenv.core.rubrics`, such as a `WeightedSum` of criteria, a `Gate` that gives 0 below a threshold, or an `LLMJudge`. Everyone who trains on it then shares one definition of success. See the [rewards guide](https://openenv.github.io/OpenEnv/main/guides/rewards).
 
+## Credit across turns
+
+Working out which turn earned the reward is the credit assignment problem from [Unit 1](../unit1/from-responses-to-trajectories#why-this-matters-for-training). GRPO gives every token of an episode the same advantage ([How one reward trains every turn](./from-rewards-to-environments#how-one-reward-trains-every-turn)), so a wasted turn in a successful episode gains as much as the turn that found the answer. Some environments can return a reward after every turn, and [turn-level credit assignment](https://huggingface.co/papers/2505.11821) uses those rewards to compute a separate advantage for each turn inside GRPO.
+
+A **process reward model** is a reward model trained to score each intermediate step instead of only the result ([Let's Verify Step by Step](https://huggingface.co/papers/2305.20050)), and [Math-Shepherd](https://huggingface.co/papers/2312.08935) trains one without human labels and uses it in RL. SDPO ([Unit 4's advanced page](../unit4/advanced#feedback-richer-than-a-number)) uses the model itself as the teacher. It puts the environment's feedback, such as an error message, in the model's prompt. The model with the feedback in its prompt acts as the teacher and scores every token of the attempt the model wrote without it, so each token gets its own signal. The course runs use none of them, and `GRPOTrainer` takes one reward per episode.
+
 ## When an episode hits a limit
 
 An episode in TRL's loop can stop at the turn limit, `max_tool_calling_iterations` ([What a mismatch costs](./from-rewards-to-environments#what-a-mismatch-costs) covers its last turn), or at the token limit, `max_completion_length`, which caps the whole episode after the prompt. A tool result that would cross it is dropped and the episode ends. A model turn that crosses it is cut.
@@ -56,7 +62,7 @@ This only works if the template is **prefix-preserving**, meaning the second ren
   <figcaption>Real Qwen3 tokens, with thinking off, before and after appending a tool result. With Qwen3's template the empty think block disappears and the earlier tokens change. With the one-line fix they stay the same and the new tokens are the delta.</figcaption>
 </figure>
 
-`GRPOTrainer` runs this check when it has tools or an environment, and falls back to its own fixed template if yours fails. In your own loop, render the two conversations and compare the token IDs before training.
+`GRPOTrainer` runs this check when it has tools or an environment. If yours fails, it swaps in its fixed training template for the model families it supports ([Chat Templates](https://huggingface.co/docs/trl/chat_templates#training-templates)) and stops with an error for the others. Qwen3.5's template, the one of Units 5 and 6, passes it, because it renders the think block, empty with thinking off, in every turn after the last user message. In your own loop, render the two conversations and compare the token IDs before training.
 
 ## Agents that think between tool calls
 

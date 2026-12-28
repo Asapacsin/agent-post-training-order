@@ -27,7 +27,7 @@ The second step can use `add` because the session from the first step is still a
 
 ## Environments with tools
 
-The coding environment has a single kind of action. The data-analysis environment, [`data_analysis_env`](https://github.com/openenv/OpenEnv/tree/main/envs/data_analysis_env), has two tools, and it describes them the way many agent frameworks do, through the Model Context Protocol (MCP). Each tool has a name, a description and typed arguments, and the client calls it by name:
+The coding environment has a single kind of action. The data-analysis environment, [`data_analysis_env`](https://github.com/openenv/OpenEnv/tree/main/envs/data_analysis_env), has two tools, and it describes them the way many agent frameworks do, through the Model Context Protocol (MCP). MCP is a standard way for an application to offer tools to a model ([MCP Course](https://huggingface.co/learn/mcp-course/unit1/key-concepts)). Each tool has a name, a description and typed arguments, and the client calls it by name:
 
 ```python
 from openenv.core.env_server.mcp_types import CallToolAction

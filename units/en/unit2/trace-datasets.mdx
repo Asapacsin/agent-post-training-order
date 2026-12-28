@@ -5,7 +5,7 @@ TRL's `SFTTrainer` trains on conversations in the same message format you saw in
 - `messages`: the conversation, with `user`, `assistant` and `tool` messages. Assistant messages that call a tool have a `tool_calls` field.
 - `tools`: the JSON schema of the tools the agent had, the same one passed to the model during the run.
 
-One row of our dataset looks like this (shortened). The user message is the prompt that both the trace script and the Unit 1 evaluation script send: a short set of rules, the task and one example test. The Unit 1 example showed only the task part of it.
+One row of our dataset looks like this (shortened). The user message is the prompt that both the trace script and the Unit 1 evaluation script send, with a short set of rules, the task and one example test. The Unit 1 example showed only the task part of it.
 
 ```python
 {

@@ -4,7 +4,7 @@ When no existing environment covers your agent's work, you write one, a new worl
 
 ## What you'll build
 
-The agent answers a question about a fruit sales table it can't see. It calls `filter` to read matching rows, then `submit_answer`, which the environment grades against a gold answer it keeps. It keeps the data-analysis environment's ideas (state across steps, tools, a reward inside the environment) but runs no model code, so a free CPU Space can host it. Full code: [`scripts/unit5/table_env`](https://github.com/huggingface/training-agents-course/tree/main/scripts/unit5/table_env).
+The agent answers a question about a fruit sales table it can't see. It calls `filter` to read matching rows, then `submit_answer`, which the environment grades against a gold answer it keeps. It keeps the data-analysis environment's ideas (state across steps, tools, a reward inside the environment) but runs no model code, so a free CPU Space can host it. The full code is in [`scripts/unit5/table_env`](https://github.com/huggingface/training-agents-course/tree/main/scripts/unit5/table_env).
 
 ## Start from the template
 
@@ -93,7 +93,7 @@ Without the header, the Space answers 404. Don't add the token as a Space secret
 
 ## Connect it to TRL
 
-The class you pass to `environment_factory` wraps your client, like `DataEnv` on the [previous page](./environment-factory): public methods `filter` and `submit_answer` each send a `TableAction`, and `get_reward` returns the submit step's reward. Before you train, check these:
+The class you pass to `environment_factory` wraps your client, like `DataEnv` on the [previous page](./environment-factory). Its public methods `filter` and `submit_answer` each send a `TableAction`, and `get_reward` returns the submit step's reward. Before you train, check these:
 
 - Score your starting model inside TRL's loop and with your own evaluation, on the same tasks ([What a mismatch costs](./from-rewards-to-environments#what-a-mismatch-costs)).
 - Make sure the environment never gets your tokens. If it runs real Python, it needs a sandbox like the one on the [OpenEnv page](./openenv#what-runs-the-code).
