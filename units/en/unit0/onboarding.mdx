@@ -14,7 +14,7 @@ Training a model, even a small one, needs a GPU. In this course you run the exer
 
 A few things to know before you start:
 
-- **Jobs need credits.** They're available to any account with a positive [credit balance](https://huggingface.co/settings/billing). The monthly compute credits included with a [PRO subscription](https://huggingface.co/docs/hub/pro) also count towards it.
+- **Jobs need credits.** They're available to any account with a positive [credit balance](https://huggingface.co/settings/billing). If you can, we recommend a [PRO subscription](https://huggingface.co/docs/hub/pro) for the course. Its monthly compute credits count towards that balance, and it lets the scripts host your private Trackio Space (see [Trackio](#trackio-where-training-curves-live) below).
 - **You pay per minute** of hardware, only while the job is starting or running. Prices are on the [pricing page](https://huggingface.co/docs/hub/jobs-pricing). For example, an A100 (`a100-large`) costs $2.50 per hour, and a basic CPU (`cpu-basic`) costs $0.01 per hour.
 - **Set a timeout.** Every command in the course passes `--timeout`, so a job that hangs doesn't keep running. You can also stop a job at any time with `hf jobs cancel <job_id>`.
 
