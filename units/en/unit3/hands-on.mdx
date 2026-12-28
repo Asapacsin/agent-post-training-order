@@ -100,7 +100,7 @@ The script loads both models in `bfloat16` so they fit next to each other and ne
 | Teacher weights (8B) | weights only, 2 bytes per parameter, since the teacher isn't trained | about 16 GB |
 | vLLM | `vllm_gpu_memory_utilization=0.25` of the GPU, for a copy of the student's weights and the KV cache, the attention keys and values of the tokens already processed, kept so they aren't recomputed | about 20 GB |
 
-That leaves about 30 GB for **activations**, the intermediate values of the forward pass, including the logits over the 151,936-token vocabulary, which TRL processes in chunks. A common rule of thumb is 16 bytes per parameter for full fine-tuning, which applies when the weights stay in 32-bit and only the computation runs in bfloat16 (4 bytes for the weights, 4 for the gradients and 8 for the two averages). The real use also depends on the batch size and the length of the completions.
+That leaves about 30 GB for **activations**, the intermediate values of the forward pass, including the logits over the 151,936-token vocabulary, which TRL processes in chunks. The real use also depends on the batch size and the length of the completions.
 
 ## Try a change
 

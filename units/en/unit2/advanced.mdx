@@ -18,7 +18,7 @@ from peft import LoraConfig
 trainer = SFTTrainer(..., peft_config=LoraConfig(r=16, lora_alpha=32, target_modules="all-linear"))
 ```
 
-LoRA learns the change to each adapted weight matrix as the product of two thin matrices, and `r`, the rank, is their shared inner dimension. Here it adapts every linear layer except the output layer. LoRA multiplies the output of the two matrices by `lora_alpha / r`, so `lora_alpha` sets how strongly they change the layer, and it's often set to twice `r`. The LLM Course's [LoRA page](https://huggingface.co/learn/llm-course/chapter11/4) explains both.
+LoRA learns the change to each adapted weight matrix as the product of two thin matrices, and `r`, the rank, is their shared inner dimension. LoRA multiplies the output of the two matrices by `lora_alpha / r`, so `lora_alpha` sets how strongly they change the layer, and it's often set to twice `r`. The LLM Course's [LoRA page](https://huggingface.co/learn/llm-course/chapter11/4) explains both.
 
 LoRA usually needs a higher learning rate than full fine-tuning, around 1e-4 instead of 1e-5. See [LoRA without regret](https://huggingface.co/docs/trl/lora_without_regret) in the TRL docs for how close it gets to full fine-tuning and which settings matter.
 
