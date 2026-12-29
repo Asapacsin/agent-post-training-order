@@ -46,7 +46,7 @@ Generation now happens during training, so the student has to write new completi
 
 ## In TRL
 
-In TRL 1.20, `DistillationTrainer` is on-policy. It generates with the student, using vLLM for speed, and computes the loss against a teacher model loaded next to it. Its `beta` option picks the divergence, forward KL at `0.0`, reverse KL at `1.0` (the default), and a mix of the two in between, the generalized Jensen-Shannon divergence. The [advanced page](./advanced) explains when each one fits better.
+In TRL 1.21, `DistillationTrainer` is on-policy. It generates with the student, using vLLM for speed, and computes the loss against a teacher model loaded next to it. Its `beta` option picks the divergence, forward KL at `0.0`, reverse KL at `1.0` (the default), and a mix of the two in between, the generalized Jensen-Shannon divergence. The [advanced page](./advanced) explains when each one fits better.
 
 > [!TIP]
 > **In frontier models.** Several labs use on-policy distillation to merge RL experts into one model. They train one expert per domain with RL, then the student answers prompts from every domain and each prompt's expert scores the answer token by token. Xiaomi named this multi-teacher on-policy distillation (MOPD) for MiMo-V2-Flash, and DeepSeek-V4 uses more than ten domain teachers. The [MOPD article](https://huggingface.co/blog/sergiopaniego/mopd-trl) lists the models that use it and runs the recipe in TRL.

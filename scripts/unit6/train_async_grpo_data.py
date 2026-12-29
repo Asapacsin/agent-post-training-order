@@ -1,12 +1,12 @@
 # /// script
 # requires-python = ">=3.12"
 # dependencies = [
-#     "trl[vllm,kernels]==1.20.0",
+#     "trl[vllm,kernels]==1.21.0",
 #     "vllm==0.35.0",
 #     "transformers==5.25.1",
 #     "torch==2.14.0",
 #     "datasets==5.2.0",
-#     "trackio==0.47.0",
+#     "trackio==0.47.1",
 #     "kernels==0.19.3",
 #     "openenv==1.2.0",
 #     "openenv-data-analysis-env @ git+https://github.com/openenv/OpenEnv@v1.2.0#subdirectory=envs/data_analysis_env",

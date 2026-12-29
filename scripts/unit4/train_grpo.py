@@ -1,10 +1,10 @@
 # /// script
 # dependencies = [
-#     "trl[vllm]==1.20.0",
+#     "trl[vllm]==1.21.0",
 #     "vllm==0.35.0",
 #     "transformers==5.25.1",
 #     "datasets==5.2.0",
-#     "trackio==0.47.0",
+#     "trackio==0.47.1",
 #     "openenv==1.2.0",
 #     "openenv-coding_env @ git+https://github.com/openenv/OpenEnv@v1.2.0#subdirectory=envs/coding_env",
 # ]

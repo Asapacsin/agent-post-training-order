@@ -15,11 +15,11 @@
 # /// script
 # requires-python = ">=3.12"
 # dependencies = [
-#     "trl[vllm]==1.20.0",
+#     "trl[vllm]==1.21.0",
 #     "vllm==0.35.0",
 #     "transformers==5.25.1",
 #     "datasets==5.2.0",
-#     "trackio==0.47.0",
+#     "trackio==0.47.1",
 #     "openenv==1.2.0",
 #     "openenv-data-analysis-env @ git+https://github.com/openenv/OpenEnv@v1.2.0#subdirectory=envs/data_analysis_env",
 #     "flash-linear-attention==0.6.2",  # Triton kernels for Qwen3.5's Gated DeltaNet layers (else a slow PyTorch fallback)
