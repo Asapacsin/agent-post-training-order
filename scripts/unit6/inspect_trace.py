@@ -1,6 +1,6 @@
 # /// script
 # dependencies = [
-#     "trl==1.20.0",
+#     "trl==1.21.0",
 #     "transformers==5.25.1",
 #     "datasets==5.2.0",
 #     "jinja2==3.1.6",
