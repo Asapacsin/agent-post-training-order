@@ -40,7 +40,7 @@ The repo must stay public and keep the submitted commit until the evaluation end
 
 1. Open the [**Final certificate** Space](https://huggingface.co/spaces/training-agents-course/final-certificate) and log in with your Hugging Face account. The login only gives the Space your username and profile name, never a token, and if it keeps sending you back to the login page, open [training-agents-course-final-certificate.hf.space](https://training-agents-course-final-certificate.hf.space) in its own tab.
 2. In **Submit**, enter your repo (`<you>/<model>`) and paste the `[compare] /models/mine - Qwen/Qwen3.5-2B` line, or the whole log.
-3. Tick **Show my username, model and score on the public leaderboard** if you want to appear there. The certificate doesn't depend on it.
+3. Tick **Show my username, model and score on the public leaderboard** if you want to appear there, to see how your agent ranks against other learners'. The certificate doesn't depend on it.
 4. Click **Submit**.
 
 The Space checks the repo right away against the [rules](#rules), without downloading the weights. If a check fails, the message says what to fix, and the attempt doesn't count toward your limit.
@@ -153,4 +153,4 @@ In our calibration, the seed-42 episodes run gained +0.074 on the public tasks a
 
 ### Leaderboard
 
-The leaderboard lists the learners who ticked the box when submitting, ranked by their best **gain over the base model**, because gains from different jobs compare fairly and raw scores don't. It shows nothing per task or per difficulty.
+The leaderboard lists the learners who ticked the box when submitting, ranked by their best **gain over the base model**, because gains from different jobs compare fairly and raw scores don't. It shows nothing per task or per difficulty. Your latest submission decides whether you appear, so submitting again without the box takes you off. A model card that explains your method (data, trainer, settings) helps other learners see what worked.
