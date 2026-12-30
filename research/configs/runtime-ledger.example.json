@@ -1,0 +1,16 @@
+{
+  "note": "Schema illustration only; not an executed job or measured result",
+  "job_id": null,
+  "seed": 42,
+  "group": "C",
+  "source_commit": "cd1a724deffe9fe88f2dcdcb46fb4442f4093355",
+  "generated_script_sha256": null,
+  "configuration_sha256": null,
+  "model_repository": "asapacsin/qwen3.5-2b-order-c-s42",
+  "model_revision": null,
+  "dataset_revision": "v1.1",
+  "status": "not_launched",
+  "gpu_hours": null,
+  "runtime_cost_usd_estimated": null,
+  "actual_billed_usd": null
+}

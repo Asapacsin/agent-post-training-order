@@ -1,0 +1,9 @@
+.generated/
+state/
+data/*.jsonl
+data/*.parquet
+data/cache/
+results/*
+!results/.gitkeep
+!results/README.md
+analysis/generated/

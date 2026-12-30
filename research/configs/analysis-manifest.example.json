@@ -1,0 +1,5 @@
+[
+  {"path": "../results/SEED42_JOB_ID.log", "seed": 42, "models": {"Qwen/Qwen3.5-2B": "A", "/models/mine": "C"}},
+  {"path": "../results/SEED43_JOB_ID.log", "seed": 43, "models": {"Qwen/Qwen3.5-2B": "A", "/models/mine": "C"}},
+  {"path": "../results/SEED44_JOB_ID.log", "seed": 44, "models": {"Qwen/Qwen3.5-2B": "A", "/models/mine": "C"}}
+]

@@ -1,0 +1,17 @@
+{
+  "upstream_url": "https://github.com/huggingface/training-agents-course.git",
+  "upstream_commit": "cd1a724deffe9fe88f2dcdcb46fb4442f4093355",
+  "research_branch": "research/post-training-order",
+  "recorded_date": "2026-12-30",
+  "dataset": "FineEnvs/SmolDataEnvs",
+  "dataset_revision": "v1.1",
+  "train_tasks": 885,
+  "train_split_sha256": "421a05c350629fd29d7f856859134a7aa5b5c354063f534fca32b3269da32413",
+  "eval_verified_sha256": "7b8293faf5627c1a73fb4d8c9de5a982be8e699bbdb76639513949f9d8721bac",
+  "normalized_source_sha256": {
+    "scripts/unit5/train_grpo_data.py": "ce55f4dc1a137511674ee8270005a2579da684ece771182d30d979b8b5f5b002",
+    "scripts/unit6/train_async_grpo_data.py": "b136cb8371f1ced49d924f0000955bf77e49cbe62f5efce4f74575df1738a541",
+    "scripts/unit5/evaluate_data.py": "337440a0fc26bda3a098c9d33dbd458d97cbd386ce60de2e2b029737df211702",
+    "scripts/unit6/sft_harness_traces.py": "7abbab6ca501c4dcdc5ca05cd94df06556c831310c0121d46b6d6d1a51125634"
+  }
+}

@@ -1,0 +1,20 @@
+name: Research validation
+on:
+  push:
+    branches: [main, research/post-training-order]
+  pull_request:
+    paths: ['research/**', '.github/workflows/research.yml']
+permissions:
+  contents: read
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+      - name: Install lightweight tooling only
+        run: uv venv --python 3.12 && uv pip install huggingface_hub==2.8.0 pytest==9.0.2
+      - name: Research unit tests
+        run: .venv/bin/python -m unittest discover -s research/tests -v
+      - name: Upstream parity tests
+        run: .venv/bin/python -m pytest tests -q

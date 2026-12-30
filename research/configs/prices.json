@@ -1,0 +1,7 @@
+{
+  "checked_date": "2026-12-30",
+  "source": "https://huggingface.co/docs/hub/jobs-pricing",
+  "verification": "Confirmed using hf jobs hardware --json; prices USD/hour for entire flavor",
+  "hourly_usd": {"h200x2": 10.0, "h200": 5.0, "a100-large": 2.5, "cpu-upgrade": 0.03},
+  "assumed_hours": {"grpo": 0.7, "sft": 0.333333, "two_model_eval": 0.5, "teacher_generation": 1.5}
+}

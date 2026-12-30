@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "base_revision": "15852e8c16360a2fea060d615a32b45270f8a8fc",
+  "seeds": [42, 43, 44],
+  "grpo": {
+    "flavor": "h200x2", "timeout": "2h", "time_budget_min": 90,
+    "num_tasks": 885, "num_generations": 8, "gradient_accumulation_steps": 4,
+    "token_budget": 32768, "max_completion_length": 2048,
+    "max_tool_calling_iterations": 9, "max_concurrent_rollouts": 64,
+    "max_staleness": 4, "learning_rate": 0.000001, "epochs": 1
+  },
+  "sft": {
+    "flavor": "h200", "timeout": "1h", "epochs": 1,
+    "learning_rate": 0.00001, "max_length": 16384,
+    "gradient_accumulation_steps": 8, "optimizer": "adamw_torch",
+    "assistant_token_budget": 500000, "clean_ratio": 0.5,
+    "budget_tolerance": 0.05
+  },
+  "evaluation": {
+    "flavor": "a100-large", "timeout": "2h", "num_samples": 8,
+    "temperature": 1.0, "max_turns": 10, "max_tokens": 2048,
+    "max_tool_output": 2000, "concurrency": 64, "max_model_len": 32768
+  },
+  "teacher": {
+    "model": "Qwen/Qwen3.5-27B",
+    "revision": "81a287ca484a5e71148f5beb7f367bb5286d70f9",
+    "flavor": "h200", "timeout": "2h", "num_tasks": 885,
+    "num_samples": 4, "pilot_tasks": 10, "validation_tasks": 32,
+    "status": "candidate; permission and task-performance pilot required"
+  },
+  "groups": {
+    "A": {"sequence": [], "description": "Untrained base"},
+    "B": {"sequence": ["sft-combined"], "description": "Pure SFT"},
+    "C": {"sequence": ["grpo"], "description": "Pure asynchronous GRPO; certificate priority"},
+    "D": {"sequence": ["sft-combined", "sft-then-grpo"], "reuse": "B", "description": "SFT then GRPO"},
+    "E": {"sequence": ["grpo", "grpo-then-sft-clean"], "reuse": "C", "description": "GRPO then error-free SFT"},
+    "F": {"sequence": ["grpo", "grpo-then-sft-recovery"], "reuse": "C", "description": "GRPO then recovery SFT"},
+    "G": {"sequence": ["grpo", "grpo-then-sft-combined"], "reuse": "C", "description": "GRPO then combined SFT"}
+  }
+}

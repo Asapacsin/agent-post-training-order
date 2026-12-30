@@ -1,66 +1,90 @@
-[![Training Agents](brand/readme-banner-1280x400.png)](https://huggingface.co/learn/training-agents-course)
+# Agent Post-Training Order
 
-# Training Agents
+**A reproducible research scaffold for studying how training order and successful trajectory types affect multi-turn data-analysis agents.**
 
-The Training Agents course teaches how language models are post-trained (supervised fine-tuning, distillation and reinforcement learning), using a coding agent as the running example in Units 1 to 4. Later units train a data-analysis agent in an RL environment and cover training through agent harnesses.
+This project investigates whether the order of supervised fine-tuning (SFT) and asynchronous group relative policy optimization (GRPO) changes an agent's accuracy, execution efficiency, and ability to recover from tool errors. It uses `Qwen/Qwen3.5-2B` and the data-analysis environment from the [Hugging Face Training Agents Course](https://github.com/huggingface/training-agents-course).
 
-Every exercise is a script that runs on [Hugging Face Jobs](https://huggingface.co/docs/hub/jobs), so you don't need a GPU of your own. Doing all of them, with their evaluations, costs about $21 to $22.50.
+**Status:** implementation and local validation only. No training, teacher generation, paid evaluation, certificate submission, or research results have been produced by this setup. The hypotheses below remain untested.
 
-- **Read the course:** [hf.co/learn/training-agents-course](https://huggingface.co/learn/training-agents-course)
-- **Sign up:** follow the [course organization](https://huggingface.co/training-agents-course) on the Hub
+## Contributions in this repository
 
-All units are out, from Unit 0 to the final project.
+The additions under [`research/`](research/) provide:
 
-| Unit | Topic | Description |
-| ---- | ----- | ----------- |
-| 0 | Welcome | Onboarding and setup |
-| 1 | Foundations | What it means to train an agent, traces, evaluation |
-| 2 | SFT on agent traces | Learning from a stronger model's traces |
-| 3 | Distillation | Learning from a teacher's tokens or probabilities |
-| 4 | RL with GRPO | Learning from a score on the model's own answers |
-| 5 | RL environments | Learning from acting in an environment, on data-analysis tasks |
-| 6 | Harnesses and scale | Training through a real agent harness, async RL |
-| 7 | Final project | Training the best data-analysis agent you can, for the Final certificate |
+- **A seven-group experiment design** that separates training order from the composition of successful demonstrations.
+- **Explicit trajectory classification** into error-free successes and successful recoveries after real tool errors, with configurable mixtures and reported token distributions.
+- **Shared checkpoint dependencies:** E/F/G reuse the same frozen GRPO checkpoint; D reuses B's initial SFT checkpoint. Launching a dependent group never silently repeats an earlier training stage.
+- **Assistant-only SFT supervision** with token-budget matching, intact conversations, data provenance checks, and runtime masking checks.
+- **Extensions that preserve the course harness:** teacher generation calls the official episode loop; research evaluation adds token telemetry while retaining the original prompts, tools, grader, termination rules, and paired comparison.
+- **Configurable training seeds and budgets** for asynchronous GRPO, including seeds 42, 43, and 44.
+- **Windows PowerShell automation** for previews, detached remote launches, artifact revision freezing, redacted log retrieval, and analysis.
+- **Paired statistical reporting** with JSON/CSV exports, task-bootstrap intervals, tables, plots, and descriptive comparisons across training seeds.
+- **Cost controls:** all launches preview by default and require an explicit approved spending ceiling. GPU workloads execute through Hugging Face Jobs.
 
-## Prerequisites
+These are research infrastructure contributions. The environment, reward implementation, underlying trainers, and original course scripts are upstream work; they are retained and attributed below.
 
-- Familiarity with LLMs. Fine-tuning experience helps but isn't required (see the [LLM Course](https://huggingface.co/learn/llm-course))
-- Python and the command line
-- A Hugging Face account ([hf.co/join](https://hf.co/join))
+## Research questions
 
-## Repository layout
+1. Does GRPO → SFT perform differently from SFT → GRPO under comparable training budgets?
+2. Does subsequent SFT preserve or reduce recovery behavior learned during GRPO?
+3. Do error-free demonstrations improve execution efficiency while reducing recovery?
+4. Do successful recovery demonstrations improve robustness?
+5. Does mixing the two demonstration types improve the accuracy–efficiency–recovery trade-off?
+6. How stable are the differences across training seeds?
 
-- `units/en/`: course pages (`.mdx`) and `_toctree.yml`
-- `scripts/unitN/`: the scripts each hands-on runs on HF Jobs, with pinned versions
-- `tests/`: checks that the copies of shared code in the scripts stay identical
-- `.github/workflows/`: documentation build with [doc-builder](https://github.com/huggingface/doc-builder), and the tests on every pull request
+Naturally occurring recovery is an observational metric. A higher conditional recovery rate alone does not establish causal robustness; controlled error-injection evaluations would be a separate extension.
 
-## Preview locally
+## Experimental groups
 
-```bash
-pip install hf-doc-builder watchdog
-doc-builder preview training-agents-course units/en --not_python_module
+| Group | Training sequence | Reused stage |
+|---|---|---|
+| A | Base model, no training | Common pinned base |
+| B | SFT on combined successful demonstrations | Initial SFT checkpoint for D |
+| C | Asynchronous GRPO | Initial GRPO checkpoint for E/F/G; certificate priority |
+| D | SFT → asynchronous GRPO | B |
+| E | GRPO → SFT on error-free successes | C |
+| F | GRPO → SFT on successful error-recovery trajectories | C |
+| G | GRPO → SFT on the combined demonstrations | C |
+
+The initial combined set uses a 50:50 ratio by trajectory count. All SFT variants target the same assistant-token budget and report realized counts. Common training tasks, starting weights, evaluation settings, and hyperparameters are recorded in [`experiments.json`](research/configs/experiments.json).
+
+## Quick start on Windows
+
+The prepared Desktop checkout is `Desktop\training-agents-course`. From that directory:
+
+```powershell
+.\research\scripts\Bootstrap.ps1
+.\.venv\Scripts\hf.exe auth login
+.\research\scripts\Verify-Environment.ps1
+
+# Preview commands only. Neither command submits a job.
+.\research\scripts\Start-Experiment.ps1 -Group C -Seed 42
+.\research\scripts\Start-Evaluation.ps1 -Groups C -Seed 42
 ```
 
-## Contributing
+If PowerShell blocks local scripts, invoke a reviewed script with `powershell -ExecutionPolicy Bypass -File .\research\scripts\Start-Experiment.ps1 -Group C`. No machine-wide execution-policy change is needed.
 
-- Found a bug? Open an issue.
-- Want to improve content? Submit a PR.
-- Want to add a unit? Open an issue first to discuss it.
+The [execution guide](research/README.md) covers cost-approved launches, teacher pilots, dataset preparation, all experimental groups, checkpoint reuse, monitoring, analysis, and the Final certificate workflow. **Publication of this code does not authorize paid jobs.**
 
-## Instructors
+## Layout
 
-- [Sergio Paniego](https://huggingface.co/sergiopaniego), Hugging Face
-- [Ben Burtenshaw](https://huggingface.co/burtenshaw), Hugging Face
-
-## Citing the course
-
-```bibtex
-@misc{training-agents-course,
-  author = {Paniego, Sergio and Burtenshaw, Ben},
-  title = {Training Agents},
-  year = {2026},
-  howpublished = {\url{https://github.com/huggingface/training-agents-course}},
-  note = {GitHub repository},
-}
+```text
+research/
+  configs/     Experiment matrix, source/model pins, prices, analysis manifest example
+  scripts/     PowerShell launchers and standalone remote-script builder/extensions
+  data/        Data contracts; raw trajectories remain private and outside Git
+  results/     Redacted job logs and analysis inputs, ignored by Git
+  analysis/    Paired statistics, CSV/JSON exports, publication figures
+  tests/       Lightweight offline source, planning, data, and statistics tests
+  docs/        Methodology, costs, implementation review, certificate instructions
+scripts/       Original course implementations, unchanged
+units/en/      Original course documentation
+tests/         Upstream script-parity checks
 ```
+
+## Reproducibility and attribution
+
+The original checkout is pinned to upstream commit [`cd1a724deffe9fe88f2dcdcb46fb4442f4093355`](https://github.com/huggingface/training-agents-course/commit/cd1a724deffe9fe88f2dcdcb46fb4442f4093355). Original script hashes, dataset pins, and task-list hashes are recorded in [`provenance.json`](research/configs/provenance.json). Generated remote scripts are built from those verified sources and carry the upstream package pins. Runtime artifact revisions are frozen separately after successful jobs.
+
+The original [course README](research/docs/UPSTREAM_README.md), documentation, copyright notices, and [Apache 2.0 license](LICENSE) are retained. Course authors Sergio Paniego and Ben Burtenshaw created the environment integration and course implementations. This repository adds the post-training-order research design and tooling described above; it does not claim authorship of the course or its reported results.
+
+See [validation status and remaining limits](research/docs/VALIDATION.md) before launching cloud experiments.

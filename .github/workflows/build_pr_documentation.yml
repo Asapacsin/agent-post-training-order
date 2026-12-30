@@ -12,6 +12,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.repository == 'huggingface/training-agents-course'
     uses: huggingface/doc-builder/.github/workflows/build_pr_documentation.yml@6ab3f886aa385096cd89cb3a98c9ede7517c5c25  # main
     with:
       commit_sha: ${{ github.event.pull_request.head.sha }}
