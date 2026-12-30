@@ -1,6 +1,6 @@
 # Validation status
 
-This file is supplemented by the final setup validation report. Local tests validate source integrity, preserved harness functions, all seven group plans, seeds, dependency reuse, cost guards, dataset selection/classification, paired statistics, and revision-bearing volume syntax. The upstream parity suite is also run.
+This file is supplemented by the final setup validation report. Local tests validate source integrity, preserved harness functions, all seven group plans, the seed-42-only restriction, dependency reuse, cost guards, dataset selection/classification, paired statistics, and revision-bearing volume syntax. The upstream parity suite is also run.
 
 Verified on Windows on 2026-12-30:
 

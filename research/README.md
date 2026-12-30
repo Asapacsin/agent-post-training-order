@@ -120,7 +120,7 @@ Stage C above is reused; do not train it again for E, F, or G. B is the reusable
 # Monitor each job and freeze D/E/F/G after success, before evaluating them.
 ```
 
-For seeds 43 and 44 use the same commands with `-Seed 43` or `-Seed 44`. Train one B and one C for each seed, reuse them for that seed's descendants, and keep the teacher/prepared dataset revision fixed across seeds. Default SFT data are teacher demonstrations, not rollouts sampled from C. Self-generated post-GRPO SFT data would be a distinct ablation with a newly recorded source checkpoint and data artifact.
+The experiment plan uses **seed 42 only**. Seeds 43 and 44 are not planned and are rejected by the current launch configuration. Train B and C once, reuse them for their descendants, and keep the teacher/prepared dataset revision fixed across all groups. Default SFT data are teacher demonstrations, not rollouts sampled from C. Self-generated post-GRPO SFT data would be a distinct ablation with a newly recorded source checkpoint and data artifact.
 
 ```powershell
 # All compared groups in one job, always including A first internally:
@@ -141,7 +141,7 @@ Download the final logs with `Monitor-Job.ps1`. Copy the example manifest to a n
 .\.venv\Scripts\python.exe research/analysis/analyze.py --logs research/results/ACTUAL_JOB_ID.log
 ```
 
-The analyzer writes episode records, model metrics, difficulty breakdowns, all within-job paired comparisons, 5,000-draw task-bootstrap 95% intervals, better/worse/tied counts, Markdown tables, SVG/PDF/PNG figures, and cross-seed descriptive summaries. It rejects missing samples or unmatched task sets. Generated-token counts are available from the research evaluation extension; unmodified official logs produce `null` for that metric. The log comparison line remains the official one.
+The analyzer writes episode records, model metrics, difficulty breakdowns, all within-job paired comparisons, 5,000-draw task-bootstrap 95% intervals, better/worse/tied counts, Markdown tables, SVG/PDF/PNG figures, and single-seed comparison summaries. It rejects missing samples or unmatched task sets. Generated-token counts are available from the research evaluation extension; unmodified official logs produce `null` for that metric. The log comparison line remains the official one.
 
 Record realized training time and optimizer steps from `research_training_summary.json` in each private model repo. Monitoring records remote wall time and an estimated GPU-hour/cost ledger; use actual HF billing to reconcile charges. Task-bootstrap intervals describe uncertainty over tasks conditional on a trained model. A single training seed cannot establish statistical significance between training methods.
 

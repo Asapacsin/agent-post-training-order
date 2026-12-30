@@ -77,6 +77,8 @@ def plan(opts):
     cfg = read_json(RESEARCH / "configs/experiments.json")
     prices = read_json(RESEARCH / "configs/prices.json")
     user, seed = opts.username, opts.seed
+    if seed not in cfg["seeds"]:
+        raise ValueError("This experiment plan uses seed 42 only")
     base_volume = mount(cfg["base_model"], cfg["base_revision"], "/models/base")
     volumes, flags, dependencies = [base_volume], [], []
     output, artifact, gpu_count = None, None, 1
@@ -339,7 +341,7 @@ def main():
     for name in ("group", "evaluate", "teacher", "teacher-pilot", "prepare", "freeze", "monitor"):
         item = sub.add_parser(name)
         item.add_argument("--username", default=DEFAULT_USER)
-        item.add_argument("--seed", type=int, choices=[42, 43, 44], default=42)
+        item.add_argument("--seed", type=int, choices=read_json(RESEARCH / "configs/experiments.json")["seeds"], default=42)
         if name not in ("freeze", "monitor"):
             item.add_argument("--launch", action="store_true")
             item.add_argument("--approved-max-usd", type=float)

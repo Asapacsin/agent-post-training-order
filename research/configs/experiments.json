@@ -2,7 +2,7 @@
   "schema_version": 1,
   "base_model": "Qwen/Qwen3.5-2B",
   "base_revision": "15852e8c16360a2fea060d615a32b45270f8a8fc",
-  "seeds": [42, 43, 44],
+  "seeds": [42],
   "grpo": {
     "flavor": "h200x2", "timeout": "2h", "time_budget_min": 90,
     "num_tasks": 885, "num_generations": 8, "gradient_accumulation_steps": 4,

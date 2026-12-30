@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][ValidateSet('B','C','D','E','F','G','raw','prepared')][string]$Artifact,
-    [ValidateSet(42,43,44)][int]$Seed = 42,
+    [ValidateSet(42)][int]$Seed = 42,
     [string]$Username = 'asapacsin'
 )
 $ErrorActionPreference = 'Stop'

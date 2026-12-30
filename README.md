@@ -15,9 +15,9 @@ The additions under [`research/`](research/) provide:
 - **Shared checkpoint dependencies:** E/F/G reuse the same frozen GRPO checkpoint; D reuses B's initial SFT checkpoint. Launching a dependent group never silently repeats an earlier training stage.
 - **Assistant-only SFT supervision** with token-budget matching, intact conversations, data provenance checks, and runtime masking checks.
 - **Extensions that preserve the course harness:** teacher generation calls the official episode loop; research evaluation adds token telemetry while retaining the original prompts, tools, grader, termination rules, and paired comparison.
-- **Configurable training seeds and budgets** for asynchronous GRPO, including seeds 42, 43, and 44.
+- **A single-seed experiment plan** using seed 42, with configurable training budgets and no planned replication runs.
 - **Windows PowerShell automation** for previews, detached remote launches, artifact revision freezing, redacted log retrieval, and analysis.
-- **Paired statistical reporting** with JSON/CSV exports, task-bootstrap intervals, tables, plots, and descriptive comparisons across training seeds.
+- **Paired statistical reporting** with JSON/CSV exports, task-bootstrap intervals, tables, and plots for the seed-42 comparisons.
 - **Cost controls:** all launches preview by default and require an explicit approved spending ceiling. GPU workloads execute through Hugging Face Jobs.
 
 These are research infrastructure contributions. The environment, reward implementation, underlying trainers, and original course scripts are upstream work; they are retained and attributed below.
@@ -29,7 +29,8 @@ These are research infrastructure contributions. The environment, reward impleme
 3. Do error-free demonstrations improve execution efficiency while reducing recovery?
 4. Do successful recovery demonstrations improve robustness?
 5. Does mixing the two demonstration types improve the accuracy–efficiency–recovery trade-off?
-6. How stable are the differences across training seeds?
+
+The current budget covers seed 42 only. Variation across training seeds is outside this experiment plan.
 
 Naturally occurring recovery is an observational metric. A higher conditional recovery rate alone does not establish causal robustness; controlled error-injection evaluations would be a separate extension.
 

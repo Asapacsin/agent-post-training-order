@@ -101,11 +101,15 @@ class LaunchTests(unittest.TestCase):
         self.assertIn("--dump-runs", command)
         self.assertEqual(spec["max_usd"], 5)
 
-    def test_all_seeds_configurable(self):
+    def test_single_seed_plan_enforced(self):
+        cfg = json.loads((RESEARCH / "configs/experiments.json").read_text())
+        self.assertEqual(cfg["seeds"], [42])
         with patch.object(launch, "locks", return_value={}):
-            for seed in (42, 43, 44):
-                spec = launch.plan(options(seed=seed))
-                self.assertIn(str(seed), spec["command"])
+            spec = launch.plan(options(seed=42))
+            self.assertIn("42", spec["command"])
+            for seed in (43, 44):
+                with self.assertRaisesRegex(ValueError, "seed 42 only"):
+                    launch.plan(options(seed=seed))
 
     def test_shared_c_checkpoint_used_by_efg(self):
         fake = {"C-s42": {"repo_id": "asapacsin/qwen3.5-2b-order-c-s42", "revision": "c" * 40}}
