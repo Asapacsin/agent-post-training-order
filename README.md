@@ -4,13 +4,43 @@
 
 This project investigates whether the order of supervised fine-tuning (SFT) and asynchronous group relative policy optimization (GRPO) changes an agent's accuracy, execution efficiency, and ability to recover from tool errors. It uses `Qwen/Qwen3.5-2B` and the data-analysis environment from the [Hugging Face Training Agents Course](https://github.com/huggingface/training-agents-course).
 
-**Status:** implementation and local validation only. No training, teacher generation, paid evaluation, certificate submission, or research results have been produced by this setup. The hypotheses below remain untested.
+**Status:** End-to-end training and evaluation completed for **Base (`A`)**, **Off-Policy Trajectory Distillation / Pure SFT (`B` and `B_noKL`)**, **Filtered Async GRPO (`C`)**, and **SFT → Filtered Async GRPO (`D`)** on `Qwen/Qwen3.5-2B` (`seed=42`). Groups `E, F, G` (`GRPO → SFT`) are implemented and verified locally, ready to run. Trained model weights remain private on Hugging Face Hub.
+
+## Empirical Results (`SmolDataEnvs@v1.1` `eval_verified`, 61 tasks × 8 runs = 488 episodes/model)
+
+| Model | Overall Acc | Easy (`n=72`) | Medium (`n=280`) | Hard (`n=136`) | Tool-Error Rate | Error Recovery | Tokens / Ep | Mean Turns | `submit_answer` | Entropy `H` (nats) | `KL(π \|\| π_base)` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`A` Base** (`Qwen/Qwen3.5-2B`) | `18.85%` | `58.33%` | `14.29%` | `7.35%` | `82.4%` | `13.2%` | `3,123` | `7.85` | `36.3%` | `0.4946` | `0.0000` |
+| **`B_noKL` Pure SFT** (`kl=0`, 3 ep) | `33.40%` | `66.67%` | `28.93%` | `25.00%` | **`74.6%`** | `27.7%` | `2,761` | `6.65` | `73.6%` | `0.1807` | `0.2491` |
+| **`B` Pure SFT** (`kl=0.01` + epoch anchor reset, 3 ep) | `36.89%` | `80.56%` | `29.29%` | `29.41%` | `75.6%` | `32.5%` | **`2,407`** | `6.38` | `74.4%` | `0.1812` | `0.2489` |
+| **`C` Filtered GRPO** (`Sor0ush/qwen3.5-2b-async-grpo-filtered-ep1`) | `39.55%` | **`93.06%`** | `33.93%` | `22.79%` | `85.2%` | `35.1%` | `5,082` | `6.74` | `68.6%` | `0.3951` | `0.0670` |
+| **`D` SFT → Filtered GRPO** (`B` → 1-ep Async GRPO on 386 tasks) | **`44.88%`** | `87.50%` | **`36.79%`** | **`38.97%`** | `77.7%` | **`39.8%`** | `3,155` | **`5.89`** | **`88.5%`** | `0.1918` | `0.2537` |
+
+**Paired task-bootstrap differences (5,000 draws, 61 unseen tasks):**
+- **`B` (Pure SFT) − `A` (Base):** **`+18.03 pts` `[+11.89, +24.39]`** (`37W / 6L / 18T`, statistically significant; tied with `C` at `+2.66 [-3.28, +9.02]` while using **53% fewer tokens**)
+- **`D` (SFT → Filtered GRPO) − `A` (Base):** **`+26.02 pts` `[+19.67, +32.79]`** (`40W / 1L / 20T`)
+- **`D` (SFT → Filtered GRPO) − `B` (Pure SFT):** **`+7.99 pts` `[+2.66, +13.93]`** (`27W / 13L / 21T`, statistically significant)
+- **`D` (SFT → Filtered GRPO) − `C` (Sor0ush GRPO):** **`+5.33 pts` `[-0.82, +11.68]`** (`20W / 12L / 29T`), with **`+16.18 pts` on Hard tasks (`38.97%` vs `22.79%`)**, **38% fewer tokens (`3,155` vs `5,082`)**, **-7.5 pts lower tool-error rate (`77.7%` vs `85.2%`)**, and **`88.5%` `submit_answer` completion**
+- **KL ablation (`B` vs `B_noKL`):** `B − B_noKL = +3.48 pts [-1.23, +8.20]` (not statistically significant); exact token-level measurements over 31,578 unmasked assistant tokens show `β = 0.01` produced virtually identical entropy (`0.1812` vs `0.1807`) and KL-vs-base (`0.2489` vs `0.2491`).
+
+*Methodological notes:* `A, B, C` were evaluated in one shared job (`6b34f33f62d8b2d468cf2f61`); `D` (`6b35468696fdc27e8a60dace`) and `B_noKL` (`6b35f7c496fdc27e8a62cd98`) were evaluated in separate single-model jobs using identical settings (`eval_verified`, 8 samples, `temperature=1.0`, `max_turns=10`, `max_tokens=2048`). All runs use `seed=42`.
+
+## Key Techniques Implemented
+
+- **Off-policy trajectory distillation / SFT (`remote_collect_rollouts.py`, `remote_sft.py`, `data_tools.py`):**
+  - **Step-level error masking (SWE-Lego):** Per-step `python_errors` deltas identify error-causing assistant turns; manual labels set `-100` on prompts, tool outputs, and broken error-causing turns so SFT trains only on clean turns and recovery fixes.
+  - **Per-task capping (SWE-Gym):** Caps winning demonstrations at `max_per_task = 2` (preferring fewest-turn / shortest-token traces) so easy tasks do not crowd out hard ones.
+  - **KL-regularized SFT with per-epoch anchor reset (`KLRegularizedSFTTrainer`, `AnchorResetCallback`):** Supports explicit token-level `KL(π_θ || π_ref)` over unmasked tokens with automatic epoch-boundary reference synchronization.
+- **High-signal zero-variance task filtering (`remote_filter_tasks.py`):**
+  - Scores the starting checkpoint (`B` or base) × 4 across 945 leak-free candidate tasks (excluding `eval` and `test` datasets/prefixes) and drops `0/4` and `4/4` zero-variance tasks, keeping only borderline high-signal tasks (`386/945` for `B`: 98 Easy, 238 Medium, 50 Hard) for 1-epoch Async GRPO.
+- **Exact token-level entropy & KL auditing:** Measures exact Shannon entropy `H(p)` and `KL(π || π_base)` across unmasked assistant tokens.
 
 ## Contributions in this repository
 
 The additions under [`research/`](research/) provide:
 
 - **A seven-group experiment design** that separates training order from the composition of successful demonstrations.
+- **Reuse of existing GRPO rollouts:** successful conversations from C supply every SFT variant, without a separate teacher-generation job.
 - **Explicit trajectory classification** into error-free successes and successful recoveries after real tool errors, with configurable mixtures and reported token distributions.
 - **Shared checkpoint dependencies:** E/F/G reuse the same frozen GRPO checkpoint; D reuses B's initial SFT checkpoint. Launching a dependent group never silently repeats an earlier training stage.
 - **Assistant-only SFT supervision** with token-budget matching, intact conversations, data provenance checks, and runtime masking checks.
@@ -50,7 +80,7 @@ The initial combined set uses a 50:50 ratio by trajectory count. All SFT variant
 
 ## Quick start on Windows
 
-The prepared Desktop checkout is `Desktop\training-agents-course`. From that directory:
+The prepared Desktop checkout is `Desktop\agent-post-training-order`. From that directory:
 
 ```powershell
 .\research\scripts\Bootstrap.ps1
@@ -72,7 +102,7 @@ The [execution guide](research/README.md) covers cost-approved launches, teacher
 research/
   configs/     Experiment matrix, source/model pins, prices, analysis manifest example
   scripts/     PowerShell launchers and standalone remote-script builder/extensions
-  data/        Data contracts; raw trajectories remain private and outside Git
+  data/        Data contracts; raw captured GRPO trajectories remain private and outside Git
   results/     Redacted job logs and analysis inputs, ignored by Git
   analysis/    Paired statistics, CSV/JSON exports, publication figures
   tests/       Lightweight offline source, planning, data, and statistics tests

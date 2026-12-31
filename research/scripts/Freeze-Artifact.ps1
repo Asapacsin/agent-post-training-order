@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory=$true)][ValidateSet('B','C','D','E','F','G','raw','prepared')][string]$Artifact,
+    [Parameter(Mandatory=$true)][ValidateSet('B','C','D','E','F','G','raw','prepared','filtered')][string]$Artifact,
     [ValidateSet(42)][int]$Seed = 42,
     [string]$Username = 'asapacsin'
 )

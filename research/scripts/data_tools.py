@@ -49,7 +49,127 @@ def under_budget(rows, budget):
     return result
 
 
-def select_variants(rows, requested_budget, clean_ratio=0.5, seed=42, tolerance=0.05):
+def normalize_tool_call_arguments(messages):
+    """Ensure tool_calls[].function.arguments are dicts (mappings) for Qwen3.5 Jinja templates."""
+    normalized = []
+    for msg in messages:
+        msg_copy = dict(msg)
+        if msg_copy.get("role") == "assistant" and msg_copy.get("tool_calls"):
+            new_calls = []
+            for call in msg_copy["tool_calls"]:
+                call_copy = dict(call)
+                fn = dict(call_copy.get("function") or {})
+                args = fn.get("arguments")
+                if isinstance(args, str):
+                    args = json.loads(args)
+                if not isinstance(args, dict):
+                    raise ValueError("Tool call arguments must decode to a JSON object")
+                fn["arguments"] = args
+                call_copy["function"] = fn
+                new_calls.append(call_copy)
+            msg_copy["tool_calls"] = new_calls
+        normalized.append(msg_copy)
+    return normalized
+
+
+def assistant_spans(mask):
+    """Return contiguous (start, end) spans of 1s in assistant_masks."""
+    spans = []
+    start = None
+    for i, val in enumerate(mask):
+        if val and start is None:
+            start = i
+        elif not val and start is not None:
+            spans.append((start, i))
+            start = None
+    if start is not None:
+        spans.append((start, len(mask)))
+    return spans
+
+
+def error_assistant_indices(messages, step_errors=None):
+    """Identify assistant message indices whose executed run_python call hit a real error."""
+    tool_msgs = [m for m in messages if m.get("role") == "tool"]
+    has_ids = any(m.get("tool_call_id") for m in tool_msgs)
+    outputs_by_id = {m["tool_call_id"]: m.get("content", "") for m in tool_msgs if m.get("tool_call_id")} if has_ids else {}
+    bad = set()
+    py_idx = 0
+    for msg_idx, msg in enumerate(messages):
+        if msg.get("role") != "assistant":
+            continue
+        calls = msg.get("tool_calls") or []
+        if has_ids:
+            for call in calls:
+                fn = call.get("function") or {}
+                if fn.get("name") == "run_python" and call.get("id") in outputs_by_id:
+                    out = outputs_by_id[call["id"]]
+                    is_err = (bool(step_errors[py_idx]) if step_errors is not None and py_idx < len(step_errors) else False) or str(out).startswith("(tool error:")
+                    if is_err:
+                        bad.add(msg_idx)
+                    py_idx += 1
+        else:
+            # Match immediately following role="tool" messages in order.
+            j = msg_idx + 1
+            for call in calls:
+                if j >= len(messages) or messages[j].get("role") != "tool":
+                    break
+                fn = call.get("function") or {}
+                out = messages[j].get("content", "")
+                j += 1
+                if fn.get("name") == "run_python":
+                    is_err = (bool(step_errors[py_idx]) if step_errors is not None and py_idx < len(step_errors) else False) or str(out).startswith("(tool error:")
+                    if is_err:
+                        bad.add(msg_idx)
+                    py_idx += 1
+    return bad
+
+
+def build_manual_labels(input_ids, assistant_mask, messages, step_errors=None, mask_error_turns=True):
+    """Build exact manual SFT labels: -100 on all non-assistant tokens and (optionally)
+    on assistant turns that caused a real tool error (SWE-Lego step-level error masking).
+    """
+    if assistant_mask is None or len(assistant_mask) != len(input_ids):
+        raise ValueError("Assistant mask missing or length mismatch")
+    assistant_msg_indices = [i for i, m in enumerate(messages) if m.get("role") == "assistant"]
+    spans = assistant_spans(assistant_mask)
+    if len(spans) != len(assistant_msg_indices):
+        raise ValueError(f"Assistant mask spans ({len(spans)}) != assistant messages ({len(assistant_msg_indices)})")
+    bad = error_assistant_indices(messages, step_errors) if mask_error_turns else set()
+    labels = [-100] * len(input_ids)
+    for msg_idx, (start, end) in zip(assistant_msg_indices, spans):
+        if msg_idx not in bad:
+            labels[start:end] = input_ids[start:end]
+    # Fail-closed verification: zero non-assistant tokens may ever receive loss.
+    if any(labels[i] != -100 for i, m in enumerate(assistant_mask) if not m):
+        raise ValueError("Non-assistant token unmasked in manual labels")
+    trained = sum(x != -100 for x in labels)
+    if not 0 < trained < len(input_ids):
+        raise ValueError("Manual labels have zero trained tokens or cover all context")
+    return labels, {
+        "trained_tokens": trained,
+        "total_assistant_turns": len(assistant_msg_indices),
+        "masked_error_turns": len(bad),
+        "error_assistant_indices": sorted(bad),
+    }
+
+
+def cap_per_task(rows, max_per_task):
+    """Keep at most max_per_task winning traces per task_id, preferring shortest/cleanest."""
+    if max_per_task is None:
+        return list(rows)
+    if max_per_task < 1:
+        raise ValueError("max_per_task must be >= 1")
+    by_task = {}
+    for row in rows:
+        by_task.setdefault(row["task_id"], []).append(row)
+    capped = []
+    for task_id in sorted(by_task):
+        group = sorted(by_task[task_id], key=lambda r: (r.get("turns", 0), r["assistant_tokens"], str(r.get("trajectory_id", ""))))
+        capped.extend(group[:max_per_task])
+    return capped
+
+
+def select_variants(rows, requested_budget, clean_ratio=0.5, seed=42, tolerance=0.05, max_per_task=None):
     pools = {"clean": [], "recovery": []}
     for row in rows:
         label = category(row)
@@ -59,6 +179,9 @@ def select_variants(rows, requested_budget, clean_ratio=0.5, seed=42, tolerance=
             pools[label].append(row)
     if not pools["clean"] or not pools["recovery"]:
         raise ValueError("Both successful trajectory categories are required; generate more data")
+    if max_per_task is not None:
+        for name in pools:
+            pools[name] = cap_per_task(pools[name], max_per_task)
     rng = random.Random(seed)
     for pool in pools.values():
         rng.shuffle(pool)

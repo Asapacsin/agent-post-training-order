@@ -1,8 +1,10 @@
 # Data contracts
 
-Raw teacher records are JSONL with `task_id`, `task_name`, `split` (`train` only),
+The raw private archive contains `completion-*.jsonl` and `environment-*.jsonl` records captured during C, plus a split/provenance manifest. CPU preparation joins them using task IDs and executed Python calls with their exact observations. It excludes uncertain joins and reports rejection counts. No new model generation occurs.
+
+Joined successful records are JSONL with `task_id`, `task_name`, `split` (`train` only),
 `difficulty_tier`, `kaggle_dataset`, `bucket_prefix`, `messages`, `tools`, `reward`,
-`hit_error`, `ended_by`, `turns`, `tool_calls`, `generated_tokens`, and source revisions.
+`hit_error`, `ended_by`, `turns`, `tool_calls`, `generated_tokens`, and source revisions. GRPO reuse records carry producer-model metadata; generated-token counts are measured during tokenizer preparation rather than assumed from unavailable sampler metadata.
 `hit_error` comes from the official harness and environment's Python error counter,
 not a regex over warnings. Successful means reward exactly 1.0. Recovery means
 successful with at least one real tool error; it does not imply success under an

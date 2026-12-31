@@ -11,7 +11,7 @@ import sys
 
 from build_remote import build, official, ROOT, RESEARCH
 
-DEFAULT_USER = "asapacsin"
+DEFAULT_USER = "Asapacsin"
 SECRET = re.compile(r"hf_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]+|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY")
 
 
@@ -30,10 +30,8 @@ def timestamp():
     return dt.datetime.now(dt.timezone.utc).isoformat()
 
 
-def paths():
-    folder = Path(sys.executable).parent
-    hf = folder / ("hf.exe" if sys.platform == "win32" else "hf")
-    return str(hf)
+def hf_cmd():
+    return [sys.executable, "-m", "huggingface_hub.cli.hf"]
 
 
 def locks():
@@ -41,19 +39,23 @@ def locks():
 
 
 def key(artifact, seed):
-    return artifact if artifact in ("raw", "prepared") else f"{artifact}-s{seed}"
+    return artifact if artifact in ("raw", "prepared", "filtered") else f"{artifact}-s{seed}"
 
 
 def repo_id(artifact, user, seed):
-    if artifact in ("raw", "prepared"):
+    if artifact in ("raw", "prepared", "filtered"):
         return f"{user}/agent-order-{artifact}"
     return f"{user}/qwen3.5-2b-order-{artifact.lower()}-s{seed}"
 
 
 def locked(artifact, seed, user, required=False):
+    cfg = read_json(RESEARCH / "configs/experiments.json")
+    pc = cfg.get("pretrained_c") or {}
+    if artifact == "C" and pc.get("enabled", False):
+        return {"repo_id": pc["repo_id"], "revision": pc["revision"], "type": "model", "pretrained": True}
     value = locks().get(key(artifact, seed))
     if value:
-        if value["repo_id"] != repo_id(artifact, user, seed):
+        if value["repo_id"].lower() != repo_id(artifact, user, seed).lower():
             raise ValueError("Artifact namespace mismatch")
         return value
     if required:
@@ -82,6 +84,7 @@ def plan(opts):
     base_volume = mount(cfg["base_model"], cfg["base_revision"], "/models/base")
     volumes, flags, dependencies = [base_volume], [], []
     output, artifact, gpu_count = None, None, 1
+    additional_outputs = []
     if opts.action == "group":
         group = opts.group
         if group == "A":
@@ -89,6 +92,9 @@ def plan(opts):
         artifact = group
         if opts.smoke and group != "C":
             raise ValueError("The prepared short smoke path is for group C")
+        if group == "C" and not opts.smoke and (cfg.get("pretrained_c") or {}).get("enabled", False):
+            pc = cfg["pretrained_c"]
+            return {"message": f"Reusing pinned pretrained C: {pc['repo_id']}@{pc['revision']}. Run collect-rollouts to gather its on-policy SFT traces."}
         existing = locks().get(key(group, seed))
         if existing and not opts.smoke:
             return {"message": f"Reusing frozen {key(group, seed)}: {existing['repo_id']}@{existing['revision']}"}
@@ -111,6 +117,15 @@ def plan(opts):
                 "--seed", str(seed), "--epochs", str(spec["epochs"]),
                 "--gradient-accumulation-steps", str(spec["gradient_accumulation_steps"]),
                 "--max-completion-length", str(spec["max_completion_length"]), "--push-to", output]
+            if cfg.get("task_filtering", {}).get("enabled", False) and not opts.smoke:
+                filtered = locked("filtered", seed, user, opts.launch)
+                dependencies.append(filtered)
+                volumes.append(mount(filtered["repo_id"], filtered["revision"], "/data/filtered", True))
+                flags += ["--filtered-tasks", "/data/filtered/filtered_task_ids.json"]
+            if group == "C" and not opts.smoke:
+                raw_repo = repo_id("raw", user, seed)
+                flags += ["--rollouts-push-to", raw_repo]
+                additional_outputs.append({"repo_id": raw_repo, "type": "dataset"})
             if spec["max_tool_calling_iterations"] != 9:
                 raise ValueError("The official harness fixes 9 tool rounds plus a final model turn")
         else:
@@ -126,9 +141,14 @@ def plan(opts):
                 volumes.append(mount(dependency["repo_id"], dependency["revision"], "/models/start"))
                 starting = "/models/start"
             variant = {"B": "combined", "E": "clean", "F": "recovery", "G": "combined"}[group]
+            sft_epochs = spec.get("pure_sft_epochs", spec["epochs"]) if group == "B" else spec["epochs"]
+            kl_beta = spec.get("pure_sft_kl_beta", 0.01) if group == "B" else spec.get("post_grpo_kl_beta", 0.0)
             flags = ["--model", starting, "--variant", variant, "--push-to", output,
-                "--seed", str(seed), "--epochs", str(spec["epochs"]), "--learning-rate", str(spec["learning_rate"]),
-                "--max-length", str(spec["max_length"]), "--gradient-accumulation-steps", str(spec["gradient_accumulation_steps"])]
+                "--seed", str(seed), "--epochs", str(sft_epochs), "--learning-rate", str(spec["learning_rate"]),
+                "--max-length", str(spec["max_length"]), "--gradient-accumulation-steps", str(spec["gradient_accumulation_steps"]),
+                "--kl-beta", str(kl_beta)]
+            if kl_beta > 0 and spec.get("kl_anchor_reset", True):
+                flags.append("--kl-anchor-reset")
     elif opts.action == "evaluate":
         spec = cfg["evaluation"]
         kind, flavor, timeout = "eval", spec["flavor"], spec["timeout"]
@@ -153,6 +173,8 @@ def plan(opts):
             "--print-samples", "0", "--dump-runs"]
     elif opts.action in ("teacher", "teacher-pilot"):
         spec = cfg["teacher"]
+        if not spec.get("enabled", False):
+            raise ValueError("Separate teacher generation is disabled: reuse the captured Group C rollouts")
         kind, flavor, timeout = opts.action, spec["flavor"], "30m" if opts.action == "teacher-pilot" else spec["timeout"]
         volumes.append(mount(spec["model"], spec["revision"], "/models/teacher"))
         flags = ["--teacher", "/models/teacher", "--teacher-id", spec["model"], "--teacher-revision", spec["revision"],
@@ -165,6 +187,38 @@ def plan(opts):
             artifact = "raw"
             output = repo_id(artifact, user, seed)
             flags += ["--push-to", output]
+    elif opts.action == "collect-rollouts":
+        pc = cfg.get("pretrained_c") or {}
+        if not pc.get("enabled", False):
+            raise ValueError("collect-rollouts requires pretrained_c.enabled = true")
+        kind = "collect-rollouts"
+        flavor = pc["rollout_flavor"]
+        timeout = pc["rollout_timeout"]
+        c_dep = {"repo_id": pc["repo_id"], "revision": pc["revision"], "type": "model", "pretrained": True}
+        dependencies.append(c_dep)
+        volumes.append(mount(pc["repo_id"], pc["revision"], "/models/c"))
+        artifact = "raw"
+        output = repo_id(artifact, user, seed)
+        flags = ["--model", "/models/c", "--tokenizer", "/models/base",
+            "--model-id", pc["repo_id"], "--model-revision", pc["revision"],
+            "--num-tasks", str(pc["rollout_num_tasks"]), "--num-samples", str(pc["rollout_num_samples"]),
+            "--push-to", output]
+    elif opts.action == "score-tasks":
+        spec = cfg["task_filtering"]
+        kind, flavor, timeout = "score-tasks", spec["flavor"], spec["timeout"]
+        artifact = "filtered"
+        output = repo_id(artifact, user, seed)
+        # Score frozen Group B when present so D filters zero-variance tasks for B itself.
+        b_lock = locks().get(key("B", seed))
+        score_model = "/models/base"
+        if b_lock:
+            dependencies.append(b_lock)
+            volumes.append(mount(b_lock["repo_id"], b_lock["revision"], "/models/start"))
+            score_model = "/models/start"
+        flags = ["--model", score_model, "--tokenizer", "/models/base",
+            "--per-dataset", str(spec["per_dataset"]),
+            "--num-samples", str(spec["num_samples"]), "--min-solved", str(spec["min_solved"]),
+            "--max-solved", str(spec["max_solved"]), "--push-to", output]
     elif opts.action == "prepare":
         spec = cfg["sft"]
         kind, flavor, timeout, gpu_count = "prepare", "cpu-upgrade", "1h", 0
@@ -175,7 +229,10 @@ def plan(opts):
         output = repo_id(artifact, user, seed)
         flags = ["--push-to", output, "--assistant-token-budget", str(spec["assistant_token_budget"]),
             "--clean-ratio", str(spec["clean_ratio"]), "--seed", str(seed),
-            "--max-length", str(spec["max_length"]), "--budget-tolerance", str(spec["budget_tolerance"])]
+            "--max-length", str(spec["max_length"]), "--budget-tolerance", str(spec["budget_tolerance"]),
+            "--max-per-task", str(spec.get("max_per_task", 2))]
+        if spec.get("mask_error_turns", True):
+            flags.append("--mask-error-turns")
     else:
         raise ValueError(opts.action)
     timeout = opts.timeout or timeout
@@ -184,7 +241,7 @@ def plan(opts):
         if minutes + 15 > hours(timeout) * 60:
             raise ValueError("Allow at least 15 minutes after training for startup/save/upload; lengthen job timeout")
     script = build(kind)
-    command = [paths(), "jobs", "uv", "run", "--detach", "--quiet", "--flavor", flavor, "--timeout", timeout,
+    command = [*hf_cmd(), "jobs", "uv", "run", "--detach", "--quiet", "--flavor", flavor, "--timeout", timeout,
                "--attempts", "1", "--scheduling-timeout", "30m"]
     if output:
         command += ["--secrets", "HF_TOKEN"]
@@ -194,7 +251,8 @@ def plan(opts):
     max_cost = math.ceil(hours(timeout) * 60) / 60 * prices["hourly_usd"][flavor]
     return {"action": opts.action, "group": getattr(opts, "group", None), "seed": seed, "artifact": artifact,
         "evaluation_groups": getattr(opts, "groups", None) if opts.action == "evaluate" else None,
-        "output_repo": output, "output_type": "dataset" if artifact in ("raw", "prepared") else "model",
+        "additional_output_repos": additional_outputs,
+        "output_repo": output, "output_type": "dataset" if artifact in ("raw", "prepared", "filtered") else "model",
         "flavor": flavor, "gpu_count": gpu_count, "timeout": timeout, "max_usd": round(max_cost, 4),
         "dependencies": dependencies, "command": command,
         "script_sha256": hashlib.sha256(script.read_bytes()).hexdigest(),
@@ -229,9 +287,16 @@ def submit(opts, spec):
         raise ValueError(f"Authenticated user {who} differs from requested namespace")
     if spec["output_repo"] and api.repo_exists(spec["output_repo"], repo_type=spec["output_type"]):
         raise ValueError("Output repository already exists: freeze/reuse it, or choose a new experiment namespace; overwrite refused")
+    for item in spec.get("additional_output_repos", []):
+        if api.repo_exists(item["repo_id"], repo_type=item["type"]):
+            raise ValueError("Captured rollout destination exists; reuse it rather than overwriting")
     jobs_file = RESEARCH / "state/jobs.json"
     jobs = read_json(jobs_file, [])
-    if spec["output_repo"] and any(j["output_repo"] == spec["output_repo"] for j in jobs):
+    if spec["output_repo"] and any(
+        j["output_repo"] and j["output_repo"].lower() == spec["output_repo"].lower()
+        and j.get("status") not in ("ERROR", "FAILED", "CANCELED")
+        for j in jobs
+    ):
         raise ValueError("This training/data stage was already submitted; inspect its job before retrying")
     result = subprocess.run(spec["command"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
     if result.returncode:
@@ -251,10 +316,10 @@ def freeze(opts):
     from huggingface_hub import HfApi, hf_hub_download
     artifact, seed, user = opts.artifact, opts.seed, opts.username
     repo = repo_id(artifact, user, seed)
-    dataset = artifact in ("raw", "prepared")
+    dataset = artifact in ("raw", "prepared", "filtered")
     api = HfApi()
     jobs = read_json(RESEARCH / "state/jobs.json", [])
-    submitted = [j for j in jobs if j.get("output_repo") == repo]
+    submitted = [j for j in jobs if j.get("output_repo") == repo or any(v["repo_id"] == repo for v in j.get("additional_output_repos", []))]
     if submitted:
         status = api.inspect_job(job_id=submitted[-1]["job_id"]).status.stage
         if status != "COMPLETED":
@@ -286,11 +351,11 @@ def freeze(opts):
 
 
 def monitor(opts):
-    hf = paths()
+    hf = hf_cmd()
     if not opts.job_id:
-        subprocess.run([hf, "jobs", "ps", "-a"], check=True)
+        subprocess.run([*hf, "jobs", "ps", "-a"], check=True)
         return
-    inspected = subprocess.run([hf, "jobs", "inspect", opts.job_id, "--json"], capture_output=True, text=True, encoding="utf-8", check=True)
+    inspected = subprocess.run([*hf, "jobs", "inspect", opts.job_id, "--json"], capture_output=True, text=True, encoding="utf-8", check=True)
     info = json.loads(inspected.stdout)
     if isinstance(info, list):
         info = info[0]
@@ -317,7 +382,7 @@ def monitor(opts):
                 job["actual_billed_usd"] = None
                 job["billing_note"] = "Runtime estimate; reconcile with HF invoice, including billable startup"
     save_json(jobs_path, jobs)
-    args = [hf, "jobs", "logs", opts.job_id]
+    args = [*hf, "jobs", "logs", opts.job_id]
     if opts.follow:
         args.append("--follow")
     out = RESEARCH / "results" / f"{opts.job_id}.log"
@@ -338,7 +403,7 @@ def monitor(opts):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="action", required=True)
-    for name in ("group", "evaluate", "teacher", "teacher-pilot", "prepare", "freeze", "monitor"):
+    for name in ("group", "evaluate", "teacher", "teacher-pilot", "score-tasks", "collect-rollouts", "prepare", "freeze", "monitor"):
         item = sub.add_parser(name)
         item.add_argument("--username", default=DEFAULT_USER)
         item.add_argument("--seed", type=int, choices=read_json(RESEARCH / "configs/experiments.json")["seeds"], default=42)
@@ -353,7 +418,7 @@ def main():
         if name == "evaluate":
             item.add_argument("--groups", nargs="+", choices=list("ABCDEFG"), default=["C"])
         if name == "freeze":
-            item.add_argument("--artifact", choices=[*list("BCDEFG"), "raw", "prepared"], required=True)
+            item.add_argument("--artifact", choices=[*list("BCDEFG"), "raw", "prepared", "filtered"], required=True)
         if name == "monitor":
             item.add_argument("--job-id")
             item.add_argument("--follow", action="store_true")
