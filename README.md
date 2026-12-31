@@ -4,19 +4,27 @@
 
 This project investigates whether the order of supervised fine-tuning (SFT) and asynchronous group relative policy optimization (GRPO) changes an agent's accuracy, execution efficiency, and ability to recover from tool errors. It uses `Qwen/Qwen3.5-2B` and the data-analysis environment from the [Hugging Face Training Agents Course](https://github.com/huggingface/training-agents-course).
 
-**Status:** End-to-end training and evaluation completed for **Base (`A`)**, **Off-Policy Trajectory Distillation / Pure SFT (`B` and `B_noKL`)**, **Filtered Async GRPO (`C`)**, and **SFT → Filtered Async GRPO (`D`)** on `Qwen/Qwen3.5-2B` (`seed=42`). Groups `E, F, G` (`GRPO → SFT`) are implemented and verified locally, ready to run. Trained model weights remain private on Hugging Face Hub.
+**Status:** End-to-end training and evaluation completed for **Base (`A`)**, **Off-Policy Trajectory Distillation / Pure SFT (`B`, `B_noKL`, `B_9b`, `B_9b_5050`)**, **Filtered Async GRPO (`C`)**, **SFT → Filtered Async GRPO (`D`, `D_ema`)**, and **Low-LR Unfiltered GRPO Refinement (`D_refine`, `45.08%`)** on `Qwen/Qwen3.5-2B` (`seed=42`). Public flagship weights: [`Asapacsin/qwen3.5-2b-order-d-refine-s42`](https://huggingface.co/Asapacsin/qwen3.5-2b-order-d-refine-s42) (`45.08%`) and [`Asapacsin/qwen3.5-2b-order-d-s42`](https://huggingface.co/Asapacsin/qwen3.5-2b-order-d-s42) (`44.88%`); raw rollout traces and prepared datasets remain strictly private on Hugging Face Hub.
+
+**Author:** Pascal Wong · [LinkedIn](https://www.linkedin.com/in/pascal-wong-abb77b170/) · [Hugging Face](https://huggingface.co/Asapacsin) · [Flagship Model (`D_refine`, `45.08%`)](https://huggingface.co/Asapacsin/qwen3.5-2b-order-d-refine-s42)
 
 ## Empirical Results (`SmolDataEnvs@v1.1` `eval_verified`, 61 tasks × 8 runs = 488 episodes/model)
 
 | Model | Overall Acc | Easy (`n=72`) | Medium (`n=280`) | Hard (`n=136`) | Tool-Error Rate | Error Recovery | Tokens / Ep | Mean Turns | `submit_answer` | Entropy `H` (nats) | `KL(π \|\| π_base)` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | **`A` Base** (`Qwen/Qwen3.5-2B`) | `18.85%` | `58.33%` | `14.29%` | `7.35%` | `82.4%` | `13.2%` | `3,123` | `7.85` | `36.3%` | `0.4946` | `0.0000` |
-| **`B_noKL` Pure SFT** (`kl=0`, 3 ep) | `33.40%` | `66.67%` | `28.93%` | `25.00%` | **`74.6%`** | `27.7%` | `2,761` | `6.65` | `73.6%` | `0.1807` | `0.2491` |
-| **`B` Pure SFT** (`kl=0.01` + epoch anchor reset, 3 ep) | `36.89%` | `80.56%` | `29.29%` | `29.41%` | `75.6%` | `32.5%` | **`2,407`** | `6.38` | `74.4%` | `0.1812` | `0.2489` |
+| **`B_noKL` Pure SFT** (`kl=0`, 3 ep) | `33.40%` | `66.67%` | `28.93%` | `25.00%` | `74.6%` | `27.7%` | `2,761` | `6.65` | `73.6%` | `0.1807` | `0.2491` |
+| **`B` Pure SFT** (`kl=0.01` + epoch anchor reset, 3 ep) | `36.89%` | `80.56%` | `29.29%` | `29.41%` | `75.6%` | `32.5%` | `2,407` | `6.38` | `74.4%` | `0.1812` | `0.2489` |
+| **`B_9b` 9B-GKD** (`JSD_0.8`, 78/22, 2 ep) | `36.27%` | `84.72%` | `33.21%` | `16.91%` | **`65.2%`** | `17.9%` | **`1,404`** | `7.02` | `56.8%` | — | — |
+| **`B_9b_5050` 9B-GKD** (`JSD_0.8`, 50/50, 2 ep) | `32.58%` | `83.33%` | `29.29%` | `12.50%` | `67.8%` | `15.7%` | `1,610` | `7.42` | `50.4%` | — | — |
 | **`C` Filtered GRPO** (`Sor0ush/qwen3.5-2b-async-grpo-filtered-ep1`) | `39.55%` | **`93.06%`** | `33.93%` | `22.79%` | `85.2%` | `35.1%` | `5,082` | `6.74` | `68.6%` | `0.3951` | `0.0670` |
-| **`D` SFT → Filtered GRPO** (`B` → 1-ep Async GRPO on 386 tasks) | **`44.88%`** | `87.50%` | **`36.79%`** | **`38.97%`** | `77.7%` | **`39.8%`** | `3,155` | **`5.89`** | **`88.5%`** | `0.1918` | `0.2537` |
+| **`D` SFT → Filtered GRPO** ([`Asapacsin/qwen3.5-2b-order-d-s42`](https://huggingface.co/Asapacsin/qwen3.5-2b-order-d-s42)) | `44.88%` | `87.50%` | `36.79%` | **`38.97%`** | `77.7%` | **`39.8%`** | `3,155` | `5.89` | `88.5%` | `0.1918` | `0.2537` |
+| **`D_ema` SFT → EMA-Top32-KL GRPO** ([`Asapacsin/qwen3.5-2b-order-d-ema-s42`](https://huggingface.co/Asapacsin/qwen3.5-2b-order-d-ema-s42)) | `39.14%` | `73.61%` | `31.43%` | `36.76%` | `83.4%` | `33.9%` | `4,038` | `6.49` | `81.1%` | — | — |
+| **`D_refine` (`D` + 11-step GRPO refinement)** ([`Asapacsin/qwen3.5-2b-order-d-refine-s42`](https://huggingface.co/Asapacsin/qwen3.5-2b-order-d-refine-s42)) | **`45.08%`** | `88.89%` | **`40.36%`** | `31.62%` | `75.8%` | `38.1%` | `2,745` | **`5.63`** | **`91.6%`** | — | — |
+| *Teacher reference:* **`Qwen/Qwen3.5-9B`** *(untrained, 4 runs/task)* | *`66.80%`* | *`100.00%`* | *`63.57%`* | *`55.88%`* | *`38.1%`* | *`54.8%`* | *`1,228`* | *`6.17`* | *`80.7%`* | — | — |
 
-**Paired task-bootstrap differences (5,000 draws, 61 unseen tasks):**
+**Paired task-bootstrap differences (61 unseen tasks):**
+- **`D_refine` (Flagship) − `A` (Base):** **`+26.23 pts` `[+19.47, +32.79]`** (`42W / 1L / 18T`, **`91.6%` `submit_answer`**, **`40.36%` Medium**, **`5.63` mean turns**, **`2,745` tok/ep** — 46% fewer tokens than GRPO-only `C`)
 - **`B` (Pure SFT) − `A` (Base):** **`+18.03 pts` `[+11.89, +24.39]`** (`37W / 6L / 18T`, statistically significant; tied with `C` at `+2.66 [-3.28, +9.02]` while using **53% fewer tokens**)
 - **`D` (SFT → Filtered GRPO) − `A` (Base):** **`+26.02 pts` `[+19.67, +32.79]`** (`40W / 1L / 20T`)
 - **`D` (SFT → Filtered GRPO) − `B` (Pure SFT):** **`+7.99 pts` `[+2.66, +13.93]`** (`27W / 13L / 21T`, statistically significant)

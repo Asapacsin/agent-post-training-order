@@ -48,6 +48,9 @@ def build(kind):
     parser.add_argument("--epochs", type=float, default=1)
     parser.add_argument("--gradient-accumulation-steps", type=int, default=4)
     parser.add_argument("--max-completion-length", type=int, default=2048)
+    parser.add_argument("--kl-beta", type=float, default=0.0)
+    parser.add_argument("--ema-alpha", type=float, default=0.99)
+    parser.add_argument("--kl-top-k", type=int, default=32)
     return parser.parse_args()''')
         for old, new in [('num_train_epochs=1,', 'num_train_epochs=args.epochs,'),
                          ('gradient_accumulation_steps=4,', 'gradient_accumulation_steps=args.gradient_accumulation_steps,'),
@@ -104,10 +107,15 @@ def build(kind):
                            'reward_funcs=record_correct_answer if args.rollouts_push_to else correct_answer,')
         src = replace_once(src, 'environment_factory=DataEnv,',
                            'environment_factory=RecordingDataEnv if args.rollouts_push_to else DataEnv,')
+        src = replace_once(src, '        trainer = AsyncGRPOTrainer(',
+                           '''        _TrainerCls = make_ema_topk_trainer_class(AsyncGRPOTrainer) if args.kl_beta > 0 else AsyncGRPOTrainer
+        _kl_kwargs = {"kl_beta": args.kl_beta, "ema_alpha": args.ema_alpha, "kl_top_k": args.kl_top_k} if args.kl_beta > 0 else {}
+        trainer = _TrainerCls(**_kl_kwargs,''')
         src = replace_once(src, '            push_private(final, args.push_to, scan_root=args.output_dir)',
                            '            push_private(final, args.push_to, scan_root=args.output_dir)\n            push_captured_rollouts(args)')
         src = body_only(src)
         src += '\n' + (RESEARCH / "scripts/capture_grpo.py").read_text(encoding="utf-8")
+        src += '\n' + (RESEARCH / "scripts/ema_topk_grpo.py").read_text(encoding="utf-8")
         src += '\nif __name__ == "__main__":\n    main()\n'
     elif kind in ("eval", "teacher", "teacher-pilot", "score-tasks", "collect-rollouts"):
         src = body_only(official("scripts/unit5/evaluate_data.py"))

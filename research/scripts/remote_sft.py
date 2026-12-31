@@ -132,23 +132,81 @@ def prepare_main():
     upload_data_private(out, args.push_to)
 
 
-class KLRegularizedSFTTrainer(SFTTrainer):
-    """SFTTrainer with an optional exact token-level KL(pi_theta || pi_ref) penalty on unmasked tokens."""
+def compute_generalized_jsd_loss(student_logits, teacher_logits, beta=0.8, temperature=1.0, chunk_size=512):
+    """Chunked, numerically stable Generalized Jensen-Shannon Divergence JSD_beta(p_T || p_S).
 
-    def __init__(self, *args, ref_model=None, kl_beta=0.0, **kwargs):
+    Processes `chunk_size` tokens at a time so fp32 log_softmax/logaddexp peak VRAM stays < 2 GB
+    even on long 10k+ token recovery trajectories.
+    """
+    import math
+    import torch
+    import torch.nn.functional as F
+
+    n_tokens = student_logits.size(0)
+    if n_tokens == 0:
+        return student_logits.sum() * 0.0
+    log_beta = math.log(beta) if 0.0 < beta < 1.0 else 0.0
+    log_one_minus_beta = math.log(1.0 - beta) if 0.0 < beta < 1.0 else 0.0
+    total = None
+    for start in range(0, n_tokens, chunk_size):
+        s_chunk = student_logits[start : start + chunk_size].float() / temperature
+        t_chunk = teacher_logits[start : start + chunk_size].detach().float() / temperature
+        s_lp = F.log_softmax(s_chunk, dim=-1)
+        t_lp = F.log_softmax(t_chunk, dim=-1)
+        if beta <= 0.0:
+            jsd_sum = (t_lp.exp() * (t_lp - s_lp)).sum()
+        elif beta >= 1.0:
+            jsd_sum = (s_lp.exp() * (s_lp - t_lp)).sum()
+        else:
+            mix_lp = torch.logaddexp(t_lp + log_one_minus_beta, s_lp + log_beta)
+            kl_t_m = (t_lp.exp() * (t_lp - mix_lp)).sum(dim=-1)
+            kl_s_m = (s_lp.exp() * (s_lp - mix_lp)).sum(dim=-1)
+            jsd_sum = ((1.0 - beta) * kl_t_m + beta * kl_s_m).clamp(min=0.0).sum()
+        total = jsd_sum if total is None else (total + jsd_sum)
+    return (total / n_tokens) * (temperature ** 2)
+
+
+class KLRegularizedSFTTrainer(SFTTrainer):
+    """SFTTrainer with optional anchor KL(pi_theta || pi_ref) or teacher-logit GKD JSD_beta."""
+
+    def __init__(self, *args, ref_model=None, kl_beta=0.0, teacher_model=None, gkd_beta=0.0, gkd_ce_weight=0.0, **kwargs):
         super().__init__(*args, **kwargs)
         self.ref_model = ref_model
         self.kl_beta = float(kl_beta)
+        self.teacher_model = teacher_model
+        self.gkd_beta = float(gkd_beta)
+        self.gkd_ce_weight = float(gkd_ce_weight)
 
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
         import torch
         import torch.nn.functional as F
         outputs = model(**inputs)
         sft_loss = outputs.loss
+        labels = inputs["labels"]
+        shift_labels = labels[:, 1:]
+        mask = (shift_labels != -100)
+
+        if self.teacher_model is not None and mask.any():
+            if next(self.teacher_model.parameters()).device != inputs["input_ids"].device:
+                self.teacher_model.to(inputs["input_ids"].device)
+            with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=inputs["input_ids"].is_cuda):
+                teacher_outputs = self.teacher_model(
+                    input_ids=inputs["input_ids"],
+                    attention_mask=inputs.get("attention_mask"),
+                    use_cache=False,
+                )
+            # Slice only unmasked assistant tokens and release full teacher logits immediately.
+            s_logits = outputs.logits[:, :-1, :][mask]
+            t_logits = teacher_outputs.logits[:, :-1, :][mask].detach()
+            del teacher_outputs
+            jsd_loss = compute_generalized_jsd_loss(s_logits, t_logits, beta=self.gkd_beta)
+            if self.gkd_ce_weight > 0.0:
+                loss = self.gkd_ce_weight * sft_loss + (1.0 - self.gkd_ce_weight) * jsd_loss.to(sft_loss.dtype)
+            else:
+                loss = jsd_loss.to(sft_loss.dtype)
+            return (loss, outputs) if return_outputs else loss
+
         if self.ref_model is not None and self.kl_beta > 0.0:
-            labels = inputs["labels"]
-            shift_labels = labels[:, 1:]
-            mask = (shift_labels != -100)
             if mask.any():
                 if next(self.ref_model.parameters()).device != inputs["input_ids"].device:
                     self.ref_model.to(inputs["input_ids"].device)
@@ -157,10 +215,11 @@ class KLRegularizedSFTTrainer(SFTTrainer):
                         input_ids=inputs["input_ids"],
                         attention_mask=inputs.get("attention_mask"),
                     )
-                log_p = F.log_softmax(outputs.logits[:, :-1, :].float(), dim=-1)
-                log_q = F.log_softmax(ref_outputs.logits[:, :-1, :].float(), dim=-1)
-                per_token_kl = (log_p.exp() * (log_p - log_q)).sum(dim=-1)
-                kl = (per_token_kl * mask).sum() / mask.sum().clamp(min=1)
+                s_logits = outputs.logits[:, :-1, :][mask].float()
+                r_logits = ref_outputs.logits[:, :-1, :][mask].float()
+                log_p = F.log_softmax(s_logits, dim=-1)
+                log_q = F.log_softmax(r_logits, dim=-1)
+                kl = (log_p.exp() * (log_p - log_q)).sum(dim=-1).mean()
                 loss = sft_loss + self.kl_beta * kl.to(sft_loss.dtype)
             else:
                 loss = sft_loss
@@ -215,6 +274,9 @@ def research_sft_main():
     p.add_argument("--gradient-accumulation-steps", type=int, default=8)
     p.add_argument("--kl-beta", type=float, default=0.0)
     p.add_argument("--kl-anchor-reset", action="store_true")
+    p.add_argument("--teacher-model", default=None)
+    p.add_argument("--gkd-beta", type=float, default=0.8)
+    p.add_argument("--gkd-ce-weight", type=float, default=0.0)
     args = p.parse_args()
     data_root = Path(args.data_dir)
     manifest = json.loads((data_root / "manifest.json").read_text())
@@ -251,8 +313,18 @@ def research_sft_main():
         gradient_checkpointing=True, bf16=True, logging_steps=1,
         report_to="none", hub_private_repo=True, save_strategy="no", seed=args.seed)
     trainer = KLRegularizedSFTTrainer(model=args.model, processing_class=tok, train_dataset=dataset,
-        data_collator=collator, ref_model=None, kl_beta=args.kl_beta, args=cfg)
-    if args.kl_beta > 0.0:
+        data_collator=collator, ref_model=None, kl_beta=args.kl_beta,
+        teacher_model=None, gkd_beta=args.gkd_beta, gkd_ce_weight=args.gkd_ce_weight, args=cfg)
+    if args.teacher_model:
+        from transformers import AutoModelForImageTextToText
+        teacher = AutoModelForImageTextToText.from_pretrained(args.teacher_model, torch_dtype=torch.bfloat16)
+        teacher.eval()
+        for param in teacher.parameters():
+            param.requires_grad_(False)
+        teacher.to(next(trainer.model.parameters()).device)
+        trainer.teacher_model = teacher
+        print(f"[sft] enabled GKD teacher-logit distillation from {args.teacher_model} ({type(teacher).__name__}, gkd_beta={args.gkd_beta}, ce_weight={args.gkd_ce_weight})", flush=True)
+    elif args.kl_beta > 0.0:
         ref_model = copy.deepcopy(trainer.model).to(dtype=torch.bfloat16)
         ref_model.eval()
         for param in ref_model.parameters():

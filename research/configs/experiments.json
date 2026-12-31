@@ -39,7 +39,10 @@
     "max_concurrent_rollouts": 64,
     "max_staleness": 4,
     "learning_rate": 1e-06,
-    "epochs": 1
+    "epochs": 1,
+    "ema_kl_beta": 0.001,
+    "ema_alpha": 0.99,
+    "ema_kl_top_k": 32
   },
   "sft": {
     "flavor": "h200",
@@ -106,6 +109,14 @@
       ],
       "reuse": "B",
       "description": "SFT then GRPO"
+    },
+    "D_ema": {
+      "sequence": [
+        "sft-combined",
+        "sft-then-grpo-ema-topk-kl"
+      ],
+      "reuse": "B",
+      "description": "SFT (KL anchor reset) then Filtered Async GRPO with EMA anchor (alpha=0.99) + Top-32 KL (beta=0.001)"
     },
     "E": {
       "sequence": [

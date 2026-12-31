@@ -77,7 +77,8 @@ class SourceTests(unittest.TestCase):
 class LaunchTests(unittest.TestCase):
     def test_all_groups_represented(self):
         cfg = json.loads((RESEARCH / "configs/experiments.json").read_text())
-        self.assertEqual(set(cfg["groups"]), set("ABCDEFG"))
+        self.assertTrue(set("ABCDEFG").issubset(set(cfg["groups"])))
+        self.assertIn("D_ema", cfg["groups"])
         with patch.object(launch, "locks", return_value={}):
             for group in "ABCDEFG":
                 result = launch.plan(options(group=group))

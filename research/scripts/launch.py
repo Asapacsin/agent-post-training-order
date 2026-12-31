@@ -45,7 +45,8 @@ def key(artifact, seed):
 def repo_id(artifact, user, seed):
     if artifact in ("raw", "prepared", "filtered"):
         return f"{user}/agent-order-{artifact}"
-    return f"{user}/qwen3.5-2b-order-{artifact.lower()}-s{seed}"
+    slug = artifact.lower().replace("_", "-")
+    return f"{user}/qwen3.5-2b-order-{slug}-s{seed}"
 
 
 def locked(artifact, seed, user, required=False):
@@ -99,12 +100,12 @@ def plan(opts):
         if existing and not opts.smoke:
             return {"message": f"Reusing frozen {key(group, seed)}: {existing['repo_id']}@{existing['revision']}"}
         output = repo_id(group, user, seed) + ("-smoke" if opts.smoke else "")
-        if group in ("C", "D"):
+        if group in ("C", "D", "D_ema"):
             spec = cfg["grpo"]
             kind, flavor, gpu_count = "async", spec["flavor"], 2
             timeout = "20m" if opts.smoke else spec["timeout"]
             starting = "/models/base"
-            if group == "D":
+            if group in ("D", "D_ema"):
                 dependency = locked("B", seed, user, opts.launch)
                 dependencies.append(dependency)
                 volumes.append(mount(dependency["repo_id"], dependency["revision"], "/models/start"))
@@ -117,6 +118,12 @@ def plan(opts):
                 "--seed", str(seed), "--epochs", str(spec["epochs"]),
                 "--gradient-accumulation-steps", str(spec["gradient_accumulation_steps"]),
                 "--max-completion-length", str(spec["max_completion_length"]), "--push-to", output]
+            if group == "D_ema":
+                flags += [
+                    "--kl-beta", str(spec.get("ema_kl_beta", 0.001)),
+                    "--ema-alpha", str(spec.get("ema_alpha", 0.99)),
+                    "--kl-top-k", str(spec.get("ema_kl_top_k", 32)),
+                ]
             if cfg.get("task_filtering", {}).get("enabled", False) and not opts.smoke:
                 filtered = locked("filtered", seed, user, opts.launch)
                 dependencies.append(filtered)
@@ -236,7 +243,7 @@ def plan(opts):
     else:
         raise ValueError(opts.action)
     timeout = opts.timeout or timeout
-    if opts.action == "group" and opts.group in ("C", "D"):
+    if opts.action == "group" and opts.group in ("C", "D", "D_ema"):
         minutes = float(flags[flags.index("--time-budget-min") + 1])
         if minutes + 15 > hours(timeout) * 60:
             raise ValueError("Allow at least 15 minutes after training for startup/save/upload; lengthen job timeout")
@@ -414,11 +421,11 @@ def main():
             item.add_argument("--teacher-approved", action="store_true")
             item.add_argument("--smoke", action="store_true")
         if name == "group":
-            item.add_argument("--group", choices=list("ABCDEFG"), required=True)
+            item.add_argument("--group", choices=[*list("ABCDEFG"), "D_ema"], required=True)
         if name == "evaluate":
-            item.add_argument("--groups", nargs="+", choices=list("ABCDEFG"), default=["C"])
+            item.add_argument("--groups", nargs="+", choices=[*list("ABCDEFG"), "D_ema"], default=["C"])
         if name == "freeze":
-            item.add_argument("--artifact", choices=[*list("BCDEFG"), "raw", "prepared", "filtered"], required=True)
+            item.add_argument("--artifact", choices=[*list("BCDEFG"), "D_ema", "raw", "prepared", "filtered"], required=True)
         if name == "monitor":
             item.add_argument("--job-id")
             item.add_argument("--follow", action="store_true")
